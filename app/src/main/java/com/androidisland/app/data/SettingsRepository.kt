@@ -88,7 +88,7 @@ class SettingsRepository(private val context: Context) {
                 expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 336f,
                 cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 28f,
                 showBorder = prefs[Keys.SHOW_BORDER] ?: true,
-                hideWhenIdle = prefs[Keys.HIDE_WHEN_IDLE] ?: false,
+                hideWhenIdle = prefs[Keys.HIDE_WHEN_IDLE] ?: true,
                 hideInLandscape = prefs[Keys.HIDE_IN_LANDSCAPE] ?: true,
                 showOnLockScreen = prefs[Keys.SHOW_ON_LOCK_SCREEN] ?: true,
                 enableHaptics = prefs[Keys.ENABLE_HAPTICS] ?: true,
@@ -180,6 +180,8 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.CORNER_RADIUS_DP] = 28f
             // Disable ambient privacy dots by default to avoid Tensor/Pixel false mic indicators
             prefs[Keys.ENABLE_PRIVACY] = false
+            // Hide completely when idle unless the user opts to keep an idle pill visible
+            prefs[Keys.HIDE_WHEN_IDLE] = true
         }
     }
 
@@ -217,7 +219,7 @@ class SettingsRepository(private val context: Context) {
             expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 336f,
             cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 28f,
             showBorder = prefs[Keys.SHOW_BORDER] ?: true,
-            hideWhenIdle = prefs[Keys.HIDE_WHEN_IDLE] ?: false,
+            hideWhenIdle = prefs[Keys.HIDE_WHEN_IDLE] ?: true,
             hideInLandscape = prefs[Keys.HIDE_IN_LANDSCAPE] ?: true,
             showOnLockScreen = prefs[Keys.SHOW_ON_LOCK_SCREEN] ?: true,
             enableHaptics = prefs[Keys.ENABLE_HAPTICS] ?: true,

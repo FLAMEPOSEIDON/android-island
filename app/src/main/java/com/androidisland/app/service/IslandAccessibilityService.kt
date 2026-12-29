@@ -279,10 +279,23 @@ class IslandAccessibilityService :
 
         if (shouldHide) {
             container.visibility = View.GONE
+            composeView?.visibility = View.GONE
+            val newFlags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            if (params.width != 0 || params.height != 0 || params.flags != newFlags) {
+                params.width = 0
+                params.height = 0
+                params.flags = newFlags
+                try {
+                    windowManager.updateViewLayout(container, params)
+                } catch (_: Exception) {
+                }
+            }
             return
         }
 
         container.visibility = View.VISIBLE
+        composeView?.visibility = View.VISIBLE
+        val restoredFlags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
 
         val screenWidthPx = getRealScreenWidthPx()
         val metrics = cutoutMetricsState.value
@@ -320,12 +333,14 @@ class IslandAccessibilityService :
         if (params.width != widthPx ||
             params.height != heightPx ||
             params.x != clampedX ||
-            params.y != desiredY
+            params.y != desiredY ||
+            params.flags != restoredFlags
         ) {
             params.width = widthPx
             params.height = heightPx
             params.x = clampedX
             params.y = desiredY
+            params.flags = restoredFlags
             try {
                 windowManager.updateViewLayout(container, params)
             } catch (_: Exception) {

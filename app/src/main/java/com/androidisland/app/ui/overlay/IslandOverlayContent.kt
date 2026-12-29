@@ -101,6 +101,12 @@ fun IslandOverlayContent(
     onSwapActivities: () -> Unit,
     onTurnOffFlashlight: (String?) -> Unit
 ) {
+    val shouldHide = !settings.masterEnabled ||
+        (state.isLandscape && settings.hideInLandscape) ||
+        (state.isLocked && !settings.showOnLockScreen) ||
+        (state.mode == IslandMode.IDLE && settings.hideWhenIdle)
+    if (shouldHide) return
+
     // Guarantee equal horizontal extension on both sides of the camera hole
     val effectiveGapDp = maxOf(settings.cutoutGapDp, cutoutMetrics.cutoutWidthDp + 4f)
     val compactHeightDp = settings.idleHeightDp.coerceAtLeast(30f)

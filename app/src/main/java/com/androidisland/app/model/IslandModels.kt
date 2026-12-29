@@ -271,7 +271,7 @@ data class IslandSettings(
     val expandedWidthDp: Float = 336f,
     val cornerRadiusDp: Float = 28f,
     val showBorder: Boolean = true,
-    val hideWhenIdle: Boolean = false,
+    val hideWhenIdle: Boolean = true,
     val hideInLandscape: Boolean = true,
     val showOnLockScreen: Boolean = true,
     val enableHaptics: Boolean = true,
