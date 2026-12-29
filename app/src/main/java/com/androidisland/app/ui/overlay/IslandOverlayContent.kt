@@ -1,0 +1,1323 @@
+package com.androidisland.app.ui.overlay
+
+import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BluetoothConnected
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DoNotDisturbOn
+import androidx.compose.material.icons.rounded.FlashlightOff
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Navigation
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.androidisland.app.model.CutoutMetrics
+import com.androidisland.app.model.IslandAction
+import com.androidisland.app.model.IslandDisplayState
+import com.androidisland.app.model.IslandEvent
+import com.androidisland.app.model.IslandMode
+import com.androidisland.app.model.IslandSettings
+import com.androidisland.app.service.IslandNotificationListener
+import com.androidisland.app.state.IslandStateManager
+import com.androidisland.app.ui.theme.IslandColors
+import kotlinx.coroutines.delay
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun IslandOverlayContent(
+    state: IslandDisplayState,
+    settings: IslandSettings,
+    cutoutMetrics: CutoutMetrics,
+    onPerformHaptic: () -> Unit,
+    onToggleExpand: () -> Unit,
+    onCollapse: () -> Unit,
+    onDismiss: () -> Unit,
+    onSwapActivities: () -> Unit,
+    onTurnOffFlashlight: (String?) -> Unit
+) {
+    val pillWidth by animateDpAsState(
+        targetValue = when (state.mode) {
+            IslandMode.IDLE -> settings.idleWidthDp.dp
+            IslandMode.COMPACT -> when (state.primary) {
+                is IslandEvent.Notification -> 244.dp
+                is IslandEvent.Navigation -> 238.dp
+                is IslandEvent.Charging -> 208.dp
+                is IslandEvent.Bluetooth -> 228.dp
+                is IslandEvent.Privacy -> 150.dp
+                is IslandEvent.Unlock -> 144.dp
+                else -> 210.dp
+            }
+            IslandMode.SPLIT -> 196.dp
+            IslandMode.EXPANDED -> settings.expandedWidthDp.dp
+        },
+        animationSpec = spring(
+            dampingRatio = 0.74f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "pill_width"
+    )
+
+    val pillHeight by animateDpAsState(
+        targetValue = when (state.mode) {
+            IslandMode.IDLE -> settings.idleHeightDp.dp
+            IslandMode.COMPACT, IslandMode.SPLIT -> settings.idleHeightDp.coerceAtLeast(36f).dp
+            IslandMode.EXPANDED -> when (state.primary) {
+                is IslandEvent.Media -> 182.dp
+                is IslandEvent.Call -> 136.dp
+                is IslandEvent.Notification -> 132.dp
+                is IslandEvent.Timer -> 130.dp
+                is IslandEvent.Navigation -> 118.dp
+                is IslandEvent.Progress -> 112.dp
+                is IslandEvent.Charging,
+                is IslandEvent.Bluetooth -> 108.dp
+                is IslandEvent.Flashlight -> 102.dp
+                else -> 92.dp
+            }
+        },
+        animationSpec = spring(
+            dampingRatio = 0.74f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "pill_height"
+    )
+
+    val cornerRadius by animateDpAsState(
+        targetValue = when (state.mode) {
+            IslandMode.EXPANDED -> settings.cornerRadiusDp.dp
+            else -> 50.dp
+        },
+        animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+        label = "pill_corner"
+    )
+
+    val shape = RoundedCornerShape(cornerRadius)
+    val borderColor = if (settings.showBorder) IslandColors.BorderSubtle else Color.Transparent
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 4.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(pillWidth)
+                    .height(pillHeight)
+                    .then(
+                        if (state.mode == IslandMode.EXPANDED) {
+                            Modifier.shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clip(shape)
+                    .background(IslandColors.PureBlack)
+                    .border(width = 1.dp, color = borderColor, shape = shape)
+                    .pointerInput(state.mode) {
+                        var dragAccum = 0f
+                        detectVerticalDragGestures(
+                            onDragEnd = {
+                                if (dragAccum < -36f && state.mode == IslandMode.EXPANDED) {
+                                    onPerformHaptic()
+                                    onCollapse()
+                                } else if (dragAccum > 36f && state.mode != IslandMode.EXPANDED && state.primary != null) {
+                                    onPerformHaptic()
+                                    onToggleExpand()
+                                }
+                                dragAccum = 0f
+                            },
+                            onVerticalDrag = { _, dragAmount ->
+                                dragAccum += dragAmount
+                            }
+                        )
+                    }
+                    .pointerInput(state.primary?.id, state.mode) {
+                        var horizAccum = 0f
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                if (horizAccum > 60f || horizAccum < -60f) {
+                                    if (state.mode == IslandMode.SPLIT) {
+                                        onPerformHaptic()
+                                        onSwapActivities()
+                                    } else if (state.primary?.isTransient == true) {
+                                        onPerformHaptic()
+                                        onDismiss()
+                                    }
+                                }
+                                horizAccum = 0f
+                            },
+                            onHorizontalDrag = { _, dragAmount ->
+                                horizAccum += dragAmount
+                            }
+                        )
+                    }
+                    .combinedClickable(
+                        onClick = {
+                            if (state.primary != null) {
+                                onPerformHaptic()
+                                onToggleExpand()
+                            }
+                        },
+                        onLongClick = {
+                            if (state.primary != null) {
+                                onPerformHaptic()
+                                val intent = state.primary.contentIntent
+                                if (intent != null && state.mode == IslandMode.EXPANDED) {
+                                    IslandNotificationListener.sendPendingIntent(intent)
+                                    onCollapse()
+                                } else {
+                                    onToggleExpand()
+                                }
+                            }
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedContent(
+                    targetState = state.mode to state.primary,
+                    transitionSpec = {
+                        (fadeIn() + scaleIn(initialScale = 0.94f)) togetherWith
+                            (fadeOut() + scaleOut(targetScale = 0.94f))
+                    },
+                    label = "island_content"
+                ) { (mode, event) ->
+                    if (mode == IslandMode.IDLE || event == null) {
+                        Spacer(modifier = Modifier.fillMaxSize())
+                    } else if (mode == IslandMode.EXPANDED) {
+                        ExpandedEventContent(
+                            event = event,
+                            onCollapse = onCollapse,
+                            onDismiss = onDismiss,
+                            onTurnOffFlashlight = onTurnOffFlashlight,
+                            onPerformHaptic = onPerformHaptic
+                        )
+                    } else {
+                        CompactEventContent(
+                            event = event,
+                            cutoutGapDp = settings.cutoutGapDp.coerceAtLeast(cutoutMetrics.cutoutWidthDp * 0.85f)
+                        )
+                    }
+                }
+            }
+
+            // Detached secondary bubble for dual/split activities
+            val secondary = state.secondary
+            if (state.mode == IslandMode.SPLIT && secondary != null) {
+                val bubbleSize = settings.idleHeightDp.coerceAtLeast(36f).dp
+                Box(
+                    modifier = Modifier
+                        .size(bubbleSize)
+                        .clip(CircleShape)
+                        .background(IslandColors.PureBlack)
+                        .border(1.dp, borderColor, CircleShape)
+                        .clickable {
+                            onPerformHaptic()
+                            onSwapActivities()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    EventBadgeIcon(event = secondary, size = 20.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactEventContent(
+    event: IslandEvent,
+    cutoutGapDp: Float
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Left side indicator
+        Box(
+            modifier = Modifier.weight(1f, fill = true),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            when (event) {
+                is IslandEvent.Notification -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    EventBadgeIcon(event = event, size = 20.dp)
+                    Text(
+                        text = event.title,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                else -> EventBadgeIcon(event = event, size = 21.dp)
+            }
+        }
+
+        // Camera cutout breathing gap
+        Spacer(modifier = Modifier.width(cutoutGapDp.dp))
+
+        // Right side live readout
+        Box(
+            modifier = Modifier.weight(1f, fill = true),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            when (event) {
+                is IslandEvent.Media -> AnimatedWaveform(
+                    isPlaying = event.isPlaying,
+                    color = IslandColors.AccentCyan
+                )
+                is IslandEvent.Timer -> LiveChronometerText(
+                    baseElapsedMs = event.baseElapsedMs,
+                    isCountDown = event.isCountDown,
+                    isPaused = event.isPaused,
+                    pausedText = event.pausedDisplayText,
+                    color = IslandColors.AccentOrange,
+                    fontSize = 11.sp
+                )
+                is IslandEvent.Call -> if (event.isIncoming) {
+                    Text(
+                        text = "Call",
+                        color = IslandColors.AccentGreen,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    LiveChronometerText(
+                        baseElapsedMs = event.callStartElapsedMs,
+                        isCountDown = false,
+                        isPaused = false,
+                        color = IslandColors.AccentGreen,
+                        fontSize = 11.sp
+                    )
+                }
+                is IslandEvent.Charging -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "${event.level}%",
+                        color = if (event.isLowBattery) IslandColors.AccentRed else IslandColors.AccentGreen,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    CircularProgressRing(
+                        progress = event.level / 100f,
+                        color = if (event.isLowBattery) IslandColors.AccentRed else IslandColors.AccentGreen,
+                        size = 18.dp,
+                        strokeWidth = 2.dp
+                    )
+                }
+                is IslandEvent.Bluetooth -> Text(
+                    text = event.batteryPercent?.let { "$it%" } ?: if (event.isConnected) "On" else "Off",
+                    color = if (event.isConnected) IslandColors.AccentBlue else IslandColors.TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                is IslandEvent.Ringer -> Text(
+                    text = event.modeLabel,
+                    color = if (event.ringerMode == 0) IslandColors.AccentRed else IslandColors.AccentOrange,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                is IslandEvent.Dnd -> Text(
+                    text = if (event.enabled) "DND" else "Off",
+                    color = if (event.enabled) IslandColors.AccentPurple else IslandColors.TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                is IslandEvent.Flashlight -> Text(
+                    text = "ON",
+                    color = IslandColors.AccentYellow,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                is IslandEvent.Navigation -> Text(
+                    text = event.etaText.ifBlank { event.distanceText },
+                    color = IslandColors.AccentCyan,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                is IslandEvent.Progress -> {
+                    val pct = if (event.isIndeterminate) 0.5f else (event.progress.toFloat() / event.maxProgress.coerceAtLeast(1))
+                    CircularProgressRing(
+                        progress = pct,
+                        color = IslandColors.AccentBlue,
+                        size = 18.dp,
+                        strokeWidth = 2.dp
+                    )
+                }
+                is IslandEvent.Notification -> Text(
+                    text = event.appLabel.take(10),
+                    color = IslandColors.TextSecondary,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                is IslandEvent.Privacy -> Text(
+                    text = when {
+                        event.cameraActive && event.micActive -> "Cam/Mic"
+                        event.cameraActive -> "Cam"
+                        else -> "Mic"
+                    },
+                    color = if (event.cameraActive) IslandColors.AccentGreen else IslandColors.AccentOrange,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                is IslandEvent.Unlock -> Text(
+                    text = "Unlocked",
+                    color = IslandColors.AccentGreen,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedEventContent(
+    event: IslandEvent,
+    onCollapse: () -> Unit,
+    onDismiss: () -> Unit,
+    onTurnOffFlashlight: (String?) -> Unit,
+    onPerformHaptic: () -> Unit
+) {
+    val handleAction: (IslandAction) -> Unit = { action ->
+        onPerformHaptic()
+        when (action.localActionId) {
+            "demo_dismiss" -> IslandStateManager.removeEvent(event.id)
+            "demo_timer_toggle" -> IslandStateManager.toggleDemoTimerPause()
+            "demo_call_answer" -> IslandStateManager.answerDemoCall()
+            else -> {
+                IslandNotificationListener.sendPendingIntent(action.pendingIntent)
+                onCollapse()
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
+        when (event) {
+            is IslandEvent.Media -> ExpandedMediaCard(
+                event = event,
+                onPerformHaptic = onPerformHaptic,
+                onOpenApp = {
+                    IslandNotificationListener.sendPendingIntent(event.contentIntent)
+                    onCollapse()
+                }
+            )
+            is IslandEvent.Timer -> ExpandedTimerCard(event, handleAction)
+            is IslandEvent.Call -> ExpandedCallCard(event, handleAction)
+            is IslandEvent.Charging -> ExpandedChargingCard(event)
+            is IslandEvent.Bluetooth -> ExpandedBluetoothCard(event)
+            is IslandEvent.Ringer -> ExpandedSimpleStatusCard(
+                icon = {
+                    Icon(
+                        imageVector = when (event.ringerMode) {
+                            0 -> Icons.Rounded.VolumeOff
+                            1 -> Icons.Rounded.Vibration
+                            else -> Icons.Rounded.VolumeUp
+                        },
+                        contentDescription = null,
+                        tint = if (event.ringerMode == 0) IslandColors.AccentRed else IslandColors.AccentOrange,
+                        modifier = Modifier.size(32.dp)
+                    )
+                },
+                title = "Sound Mode",
+                subtitle = event.modeLabel,
+                accent = if (event.ringerMode == 0) IslandColors.AccentRed else IslandColors.AccentOrange
+            )
+            is IslandEvent.Dnd -> ExpandedSimpleStatusCard(
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.DoNotDisturbOn,
+                        contentDescription = null,
+                        tint = if (event.enabled) IslandColors.AccentPurple else IslandColors.TextSecondary,
+                        modifier = Modifier.size(32.dp)
+                    )
+                },
+                title = "Do Not Disturb",
+                subtitle = if (event.enabled) "Enabled" else "Turned Off",
+                accent = IslandColors.AccentPurple
+            )
+            is IslandEvent.Flashlight -> Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(IslandColors.AccentYellow.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FlashlightOn,
+                            contentDescription = null,
+                            tint = IslandColors.AccentYellow,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Flashlight",
+                            color = Color.White,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Torch is currently on",
+                            color = IslandColors.TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(IslandColors.AccentYellow.copy(alpha = 0.22f))
+                        .clickable {
+                            onPerformHaptic()
+                            if (event.id.startsWith("demo_")) {
+                                onDismiss()
+                            } else {
+                                onTurnOffFlashlight(event.cameraId)
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FlashlightOff,
+                            contentDescription = null,
+                            tint = IslandColors.AccentYellow,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Turn Off",
+                            color = IslandColors.AccentYellow,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            is IslandEvent.Navigation -> ExpandedNavigationCard(event, onCollapse)
+            is IslandEvent.Progress -> ExpandedProgressCard(event)
+            is IslandEvent.Notification -> ExpandedNotificationCard(event, handleAction, onCollapse)
+            is IslandEvent.Privacy -> ExpandedSimpleStatusCard(
+                icon = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (event.cameraActive) {
+                            Icon(
+                                imageVector = Icons.Rounded.Videocam,
+                                contentDescription = null,
+                                tint = IslandColors.AccentGreen,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        if (event.micActive) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                                tint = IslandColors.AccentOrange,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                },
+                title = "Privacy Indicator",
+                subtitle = when {
+                    event.cameraActive && event.micActive -> "Camera & Microphone in use"
+                    event.cameraActive -> "Camera in use"
+                    else -> "Microphone in use"
+                },
+                accent = if (event.cameraActive) IslandColors.AccentGreen else IslandColors.AccentOrange
+            )
+            is IslandEvent.Unlock -> ExpandedSimpleStatusCard(
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.LockOpen,
+                        contentDescription = null,
+                        tint = IslandColors.AccentGreen,
+                        modifier = Modifier.size(32.dp)
+                    )
+                },
+                title = "Unlocked",
+                subtitle = "Welcome back",
+                accent = IslandColors.AccentGreen
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpandedMediaCard(
+    event: IslandEvent.Media,
+    onPerformHaptic: () -> Unit,
+    onOpenApp: () -> Unit
+) {
+    var currentPos by remember(event.id, event.positionMs, event.isPlaying, event.positionUpdatedElapsedMs) {
+        mutableLongStateOf(event.positionMs)
+    }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragFraction by remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(event.id, event.isPlaying, event.positionMs, event.positionUpdatedElapsedMs, isDragging) {
+        if (event.isPlaying && !isDragging) {
+            while (true) {
+                val elapsed = (SystemClock.elapsedRealtime() - event.positionUpdatedElapsedMs).coerceAtLeast(0L)
+                val computed = event.positionMs + (elapsed * event.playbackSpeed).toLong()
+                currentPos = if (event.durationMs > 0L) computed.coerceIn(0L, event.durationMs) else computed
+                delay(500L)
+            }
+        }
+    }
+
+    val safeDuration = event.durationMs.coerceAtLeast(1L)
+    val sliderValue = if (isDragging) dragFraction else (currentPos.toFloat() / safeDuration).coerceIn(0f, 1f)
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenApp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BitmapAvatar(bitmap = event.albumArt, size = 50.dp, cornerRadius = 12.dp) {
+                Icon(
+                    imageVector = Icons.Rounded.MusicNote,
+                    contentDescription = null,
+                    tint = IslandColors.AccentCyan,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = event.title,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = event.artist.ifBlank { event.appLabel },
+                    color = IslandColors.TextSecondary,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            AnimatedWaveform(
+                isPlaying = event.isPlaying,
+                color = IslandColors.AccentCyan,
+                barCount = 5,
+                maxHeight = 20.dp
+            )
+        }
+
+        Column {
+            Slider(
+                value = sliderValue,
+                onValueChange = { value ->
+                    isDragging = true
+                    dragFraction = value
+                },
+                onValueChangeFinished = {
+                    val targetMs = (dragFraction * safeDuration).toLong()
+                    currentPos = targetMs
+                    isDragging = false
+                    if (event.isDemo) {
+                        IslandStateManager.seekDemoMedia(targetMs)
+                    } else {
+                        IslandNotificationListener.mediaSeekTo(targetMs)
+                    }
+                },
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = IslandColors.AccentCyan,
+                    inactiveTrackColor = Color(0x33FFFFFF)
+                ),
+                modifier = Modifier.height(22.dp)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = formatDuration(if (isDragging) (dragFraction * safeDuration).toLong() else currentPos),
+                    color = IslandColors.TextSecondary,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+                Text(
+                    text = if (event.durationMs > 0L) formatDuration(event.durationMs) else "--:--",
+                    color = IslandColors.TextSecondary,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(
+                onClick = {
+                    onPerformHaptic()
+                    if (event.isDemo) {
+                        IslandStateManager.seekDemoMedia(0L)
+                    } else {
+                        IslandNotificationListener.mediaSkipPrevious()
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipPrevious,
+                    contentDescription = "Previous",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x28FFFFFF))
+                    .clickable {
+                        onPerformHaptic()
+                        if (event.isDemo) {
+                            IslandStateManager.updateDemoMediaPlaying(!event.isPlaying)
+                        } else {
+                            IslandNotificationListener.mediaPlayPause()
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (event.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (event.isPlaying) "Pause" else "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            IconButton(
+                onClick = {
+                    onPerformHaptic()
+                    if (event.isDemo) {
+                        IslandStateManager.seekDemoMedia((currentPos + 15_000L).coerceAtMost(safeDuration))
+                    } else {
+                        IslandNotificationListener.mediaSkipNext()
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SkipNext,
+                    contentDescription = "Next",
+                    tint = Color.White,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedTimerCard(
+    event: IslandEvent.Timer,
+    onAction: (IslandAction) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(IslandColors.AccentOrange.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Timer,
+                        contentDescription = null,
+                        tint = IslandColors.AccentOrange,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = event.label,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (event.isCountDown) "Countdown" else "Stopwatch",
+                        color = IslandColors.TextSecondary,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+            LiveChronometerText(
+                baseElapsedMs = event.baseElapsedMs,
+                isCountDown = event.isCountDown,
+                isPaused = event.isPaused,
+                pausedText = event.pausedDisplayText,
+                color = IslandColors.AccentOrange,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        if (event.actions.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+            ) {
+                event.actions.forEach { action ->
+                    IslandActionChip(
+                        action = action,
+                        onClick = { onAction(action) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedCallCard(
+    event: IslandEvent.Call,
+    onAction: (IslandAction) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                BitmapAvatar(bitmap = event.avatar, size = 46.dp, cornerRadius = 23.dp) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(IslandColors.AccentGreen.copy(alpha = 0.2f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Call,
+                            contentDescription = null,
+                            tint = IslandColors.AccentGreen,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                Column {
+                    Text(
+                        text = event.callerName,
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = event.subtitle,
+                        color = IslandColors.TextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+            if (!event.isIncoming) {
+                LiveChronometerText(
+                    baseElapsedMs = event.callStartElapsedMs,
+                    isCountDown = false,
+                    isPaused = false,
+                    color = IslandColors.AccentGreen,
+                    fontSize = 15.sp
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+        ) {
+            if (event.actions.isNotEmpty()) {
+                event.actions.forEach { action ->
+                    IslandActionChip(
+                        action = action,
+                        onClick = { onAction(action) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedChargingCard(event: IslandEvent.Charging) {
+    val accent = when {
+        event.isLowBattery -> IslandColors.AccentRed
+        event.isCharging -> IslandColors.AccentGreen
+        else -> Color.White
+    }
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = if (event.isLowBattery) Icons.Rounded.BatteryAlert else Icons.Rounded.BatteryChargingFull,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(34.dp)
+            )
+            Column {
+                Text(
+                    text = event.sourceLabel,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = if (event.isFastCharge) "Adaptive fast power" else "Battery status",
+                    color = IslandColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+            }
+        }
+        Box(contentAlignment = Alignment.Center) {
+            CircularProgressRing(
+                progress = event.level / 100f,
+                color = accent,
+                size = 54.dp,
+                strokeWidth = 4.5.dp
+            )
+            Text(
+                text = "${event.level}%",
+                color = accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpandedBluetoothCard(event: IslandEvent.Bluetooth) {
+    val accent = if (event.isConnected) IslandColors.AccentBlue else IslandColors.TextSecondary
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(accent.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.BluetoothConnected,
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+            Column {
+                Text(
+                    text = event.deviceName,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (event.isConnected) "Connected" else "Disconnected",
+                    color = accent,
+                    fontSize = 12.sp
+                )
+            }
+        }
+        event.batteryPercent?.let { pct ->
+            Box(contentAlignment = Alignment.Center) {
+                CircularProgressRing(
+                    progress = pct / 100f,
+                    color = if (pct <= 20) IslandColors.AccentRed else IslandColors.AccentGreen,
+                    size = 48.dp,
+                    strokeWidth = 4.dp
+                )
+                Text(
+                    text = "$pct%",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedNavigationCard(
+    event: IslandEvent.Navigation,
+    onCollapse: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable {
+                IslandNotificationListener.sendPendingIntent(event.contentIntent)
+                onCollapse()
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(IslandColors.AccentCyan.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Navigation,
+                contentDescription = null,
+                tint = IslandColors.AccentCyan,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = event.instruction,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (event.distanceText.isNotBlank() || event.etaText.isNotBlank()) {
+                Text(
+                    text = listOf(event.distanceText, event.etaText)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • "),
+                    color = IslandColors.AccentCyan,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedProgressCard(event: IslandEvent.Progress) {
+    val fraction = (event.progress.toFloat() / event.maxProgress.coerceAtLeast(1)).coerceIn(0f, 1f)
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = event.title,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (event.subtitle.isNotBlank()) {
+                    Text(
+                        text = event.subtitle,
+                        color = IslandColors.TextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (!event.isIndeterminate) {
+                Text(
+                    text = "${(fraction * 100).toInt()}%",
+                    color = IslandColors.AccentBlue,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        if (event.isIndeterminate) {
+            LinearProgressIndicator(
+                color = IslandColors.AccentBlue,
+                trackColor = Color(0x33FFFFFF),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50))
+            )
+        } else {
+            LinearProgressIndicator(
+                progress = { fraction },
+                color = IslandColors.AccentBlue,
+                trackColor = Color(0x33FFFFFF),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(50))
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpandedNotificationCard(
+    event: IslandEvent.Notification,
+    onAction: (IslandAction) -> Unit,
+    onCollapse: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    IslandNotificationListener.sendPendingIntent(event.contentIntent)
+                    onCollapse()
+                },
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            EventBadgeIcon(event = event, size = 38.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = event.title,
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = event.appLabel,
+                        color = IslandColors.TextSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
+                if (event.text.isNotBlank()) {
+                    Text(
+                        text = event.text,
+                        color = Color(0xFFD1D5DB),
+                        fontSize = 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Collapse",
+                tint = IslandColors.TextSecondary,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clickable(onClick = onCollapse)
+            )
+        }
+
+        if (event.actions.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                event.actions.take(2).forEach { action ->
+                    IslandActionChip(
+                        action = action,
+                        onClick = { onAction(action) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedSimpleStatusCard(
+    icon: @Composable () -> Unit,
+    title: String,
+    subtitle: String,
+    accent: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center
+        ) {
+            icon()
+        }
+        Column {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = subtitle,
+                color = accent,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}

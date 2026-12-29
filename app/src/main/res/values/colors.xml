@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="island_black">#FF000000</color>
+    <color name="surface_dark">#FF0D0E12</color>
+    <color name="accent_blue">#FF3B82F6</color>
+    <color name="launcher_bg">#FF0B0D12</color>
+</resources>
