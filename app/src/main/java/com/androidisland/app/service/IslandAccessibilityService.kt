@@ -286,12 +286,16 @@ class IslandAccessibilityService :
 
         val screenWidthPx = getRealScreenWidthPx()
         val metrics = cutoutMetricsState.value
+        val effectiveGapDp = maxOf(settings.cutoutGapDp, metrics.cutoutWidthDp + 12f)
+        val compactHeightDp = settings.idleHeightDp.coerceAtLeast(32f)
+        val bubbleSlotDp = compactHeightDp + 6f
+        val cutoutClearanceDp = (metrics.heightDp + 6f).coerceIn(34f, 46f)
 
         val (targetWidthDp, targetHeightDp) = when (state.mode) {
-            IslandMode.IDLE -> (settings.idleWidthDp + 16f) to (settings.idleHeightDp + 16f)
-            IslandMode.COMPACT -> 290f to (settings.idleHeightDp + 22f).coerceAtLeast(56f)
-            IslandMode.SPLIT -> 340f to (settings.idleHeightDp + 22f).coerceAtLeast(56f)
-            IslandMode.EXPANDED -> (settings.expandedWidthDp + 20f).coerceAtMost(screenWidthPx / density() - 4f) to 250f
+            IslandMode.IDLE -> (settings.idleWidthDp + 16f) to (settings.idleHeightDp.coerceAtLeast(28f) + 12f)
+            IslandMode.COMPACT -> (effectiveGapDp + 168f) to (compactHeightDp + 14f)
+            IslandMode.SPLIT -> (effectiveGapDp + 124f + (bubbleSlotDp * 2f) + 20f) to (compactHeightDp + 14f)
+            IslandMode.EXPANDED -> (settings.expandedWidthDp + 20f).coerceAtMost(screenWidthPx / density() - 4f) to (cutoutClearanceDp + 178f)
         }
 
         val widthPx = dpToPx(targetWidthDp).coerceAtMost(screenWidthPx)
@@ -302,7 +306,16 @@ class IslandAccessibilityService :
         val desiredX = anchorCenterPx - (widthPx / 2)
         val clampedX = desiredX.coerceIn(0, (screenWidthPx - widthPx).coerceAtLeast(0))
 
-        val desiredY = dpToPx(metrics.topDp + settings.offsetYDp - 4f).coerceAtLeast(0)
+        // Vertically center the collapsed pill around the physical camera hole;
+        // expanded mode keeps the same top edge and grows smoothly downward.
+        val activeTopPillHeightDp = if (state.mode == IslandMode.IDLE) {
+            settings.idleHeightDp.coerceAtLeast(28f)
+        } else {
+            compactHeightDp
+        }
+        val desiredY = dpToPx(
+            metrics.centerYDp - (activeTopPillHeightDp / 2f) + settings.offsetYDp - 4f
+        ).coerceAtLeast(0)
 
         if (params.width != widthPx ||
             params.height != heightPx ||

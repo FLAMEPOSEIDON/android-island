@@ -29,6 +29,8 @@ class IslandNotificationListener : NotificationListenerService() {
 
     private var mediaSessionManager: MediaSessionManager? = null
     private var activeMediaController: MediaController? = null
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pausedMediaRemovalRunnable: Runnable? = null
     private val trackedTimers = mutableSetOf<String>()
     private val trackedCalls = mutableSetOf<String>()
     private val trackedNav = mutableSetOf<String>()
@@ -138,14 +140,19 @@ class IslandNotificationListener : NotificationListenerService() {
 
     private fun updateActiveMediaController(controllers: List<MediaController>?) {
         val valid = controllers.orEmpty().filter { it.packageName != packageName }
+        val keepPaused = IslandStateManager.settings.value.keepMediaWhenPaused
         val chosen = valid.firstOrNull {
             it.playbackState?.state == PlaybackState.STATE_PLAYING
         } ?: valid.firstOrNull {
-            it.playbackState?.state == PlaybackState.STATE_PAUSED ||
-                it.playbackState?.state == PlaybackState.STATE_BUFFERING
+            it.playbackState?.state == PlaybackState.STATE_BUFFERING
+        } ?: if (keepPaused) {
+            valid.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PAUSED }
+        } else {
+            null
         }
 
         if (chosen == null) {
+            cancelPausedMediaRemoval()
             detachMediaController()
             IslandStateManager.removeEvent("active_media")
             return
@@ -162,7 +169,13 @@ class IslandNotificationListener : NotificationListenerService() {
         publishCurrentMedia()
     }
 
+    private fun cancelPausedMediaRemoval() {
+        pausedMediaRemovalRunnable?.let { mainHandler.removeCallbacks(it) }
+        pausedMediaRemovalRunnable = null
+    }
+
     private fun detachMediaController() {
+        cancelPausedMediaRemoval()
         try {
             activeMediaController?.unregisterCallback(mediaCallback)
         } catch (_: Exception) {
@@ -175,10 +188,39 @@ class IslandNotificationListener : NotificationListenerService() {
         val metadata = controller.metadata
         val playbackState = controller.playbackState
         val stateCode = playbackState?.state ?: PlaybackState.STATE_NONE
+        val keepPaused = IslandStateManager.settings.value.keepMediaWhenPaused
 
-        if (stateCode == PlaybackState.STATE_NONE || stateCode == PlaybackState.STATE_STOPPED) {
+        if (stateCode == PlaybackState.STATE_NONE ||
+            stateCode == PlaybackState.STATE_STOPPED ||
+            stateCode == PlaybackState.STATE_ERROR
+        ) {
+            cancelPausedMediaRemoval()
             IslandStateManager.removeEvent("active_media")
             return
+        }
+
+        val isPlaying = stateCode == PlaybackState.STATE_PLAYING ||
+            stateCode == PlaybackState.STATE_BUFFERING
+
+        if (!isPlaying && !keepPaused) {
+            val isViewingExpanded =
+                IslandStateManager.displayState.value.mode == com.androidisland.app.model.IslandMode.EXPANDED &&
+                    IslandStateManager.displayState.value.primary?.id == "active_media"
+            if (isViewingExpanded) {
+                cancelPausedMediaRemoval()
+                val runnable = Runnable {
+                    pausedMediaRemovalRunnable = null
+                    IslandStateManager.removeEvent("active_media")
+                }
+                pausedMediaRemovalRunnable = runnable
+                mainHandler.postDelayed(runnable, 2000L)
+            } else {
+                cancelPausedMediaRemoval()
+                IslandStateManager.removeEvent("active_media")
+                return
+            }
+        } else {
+            cancelPausedMediaRemoval()
         }
 
         val meta = metadata ?: return
@@ -200,7 +242,6 @@ class IslandNotificationListener : NotificationListenerService() {
         val updatedAt = playbackState?.lastPositionUpdateTime?.takeIf { it > 0L }
             ?: SystemClock.elapsedRealtime()
         val speed = (playbackState?.playbackSpeed ?: 1f).let { if (it <= 0f) 1f else it }
-        val isPlaying = stateCode == PlaybackState.STATE_PLAYING || stateCode == PlaybackState.STATE_BUFFERING
 
         IslandStateManager.postEvent(
             IslandEvent.Media(
@@ -251,8 +292,11 @@ class IslandNotificationListener : NotificationListenerService() {
             if (activeMediaController == null) {
                 try {
                     val controller = MediaController(this, mediaToken)
-                    if (controller.playbackState?.state == PlaybackState.STATE_PLAYING ||
-                        controller.playbackState?.state == PlaybackState.STATE_PAUSED
+                    val state = controller.playbackState?.state
+                    val keepPaused = IslandStateManager.settings.value.keepMediaWhenPaused
+                    if (state == PlaybackState.STATE_PLAYING ||
+                        state == PlaybackState.STATE_BUFFERING ||
+                        (keepPaused && state == PlaybackState.STATE_PAUSED)
                     ) {
                         updateActiveMediaController(listOf(controller))
                     }

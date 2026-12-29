@@ -85,6 +85,13 @@ fun FeaturesScreen(
                     onCheckedChange = { c -> onUpdate { it.copy(enableMedia = c) } }
                 )
                 HorizontalLine()
+                SimpleToggleRow(
+                    title = "Keep Media While Paused",
+                    subtitle = "Off = hide automatically when Spotify/music pauses",
+                    checked = settings.keepMediaWhenPaused,
+                    onCheckedChange = { c -> onUpdate { it.copy(keepMediaWhenPaused = c) } }
+                )
+                HorizontalLine()
                 FeatureToggleRow(
                     icon = Icons.Rounded.Timer,
                     accent = IslandColors.AccentOrange,

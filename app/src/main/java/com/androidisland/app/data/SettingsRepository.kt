@@ -38,7 +38,9 @@ class SettingsRepository(private val context: Context) {
         val SHOW_ON_LOCK_SCREEN = booleanPreferencesKey("show_on_lock_screen")
         val ENABLE_HAPTICS = booleanPreferencesKey("enable_haptics")
         val ENABLE_DUAL_ACTIVITIES = booleanPreferencesKey("enable_dual_activities")
+        val KEEP_MEDIA_WHEN_PAUSED = booleanPreferencesKey("keep_media_when_paused")
         val NOTIFICATION_DISMISS_SEC = floatPreferencesKey("notification_dismiss_sec")
+        val LAYOUT_V2_APPLIED = booleanPreferencesKey("layout_v2_applied")
 
         val ENABLE_MEDIA = booleanPreferencesKey("enable_media")
         val ENABLE_TIMERS = booleanPreferencesKey("enable_timers")
@@ -80,17 +82,18 @@ class SettingsRepository(private val context: Context) {
                 cutoutProfile = profile,
                 offsetXDp = prefs[Keys.OFFSET_X_DP] ?: 0f,
                 offsetYDp = prefs[Keys.OFFSET_Y_DP] ?: 0f,
-                idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 112f,
-                idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 34f,
+                idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 84f,
+                idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 30f,
                 cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 38f,
-                expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 360f,
-                cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 36f,
+                expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 336f,
+                cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 28f,
                 showBorder = prefs[Keys.SHOW_BORDER] ?: true,
                 hideWhenIdle = prefs[Keys.HIDE_WHEN_IDLE] ?: false,
                 hideInLandscape = prefs[Keys.HIDE_IN_LANDSCAPE] ?: true,
                 showOnLockScreen = prefs[Keys.SHOW_ON_LOCK_SCREEN] ?: true,
                 enableHaptics = prefs[Keys.ENABLE_HAPTICS] ?: true,
                 enableDualActivities = prefs[Keys.ENABLE_DUAL_ACTIVITIES] ?: true,
+                keepMediaWhenPaused = prefs[Keys.KEEP_MEDIA_WHEN_PAUSED] ?: false,
                 notificationDismissSeconds = prefs[Keys.NOTIFICATION_DISMISS_SEC] ?: 4.5f,
 
                 enableMedia = prefs[Keys.ENABLE_MEDIA] ?: true,
@@ -131,6 +134,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.SHOW_ON_LOCK_SCREEN] = next.showOnLockScreen
             prefs[Keys.ENABLE_HAPTICS] = next.enableHaptics
             prefs[Keys.ENABLE_DUAL_ACTIVITIES] = next.enableDualActivities
+            prefs[Keys.KEEP_MEDIA_WHEN_PAUSED] = next.keepMediaWhenPaused
             prefs[Keys.NOTIFICATION_DISMISS_SEC] = next.notificationDismissSeconds
 
             prefs[Keys.ENABLE_MEDIA] = next.enableMedia
@@ -162,17 +166,29 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun migrateSleekDefaultsIfNeeded() {
+        context.islandDataStore.edit { prefs ->
+            if (prefs[Keys.LAYOUT_V2_APPLIED] == true) return@edit
+            prefs[Keys.LAYOUT_V2_APPLIED] = true
+            // Upgrade untouched v1 bulky defaults to sleeker v2 defaults
+            if (prefs[Keys.IDLE_WIDTH_DP] == 112f) prefs[Keys.IDLE_WIDTH_DP] = 84f
+            if (prefs[Keys.IDLE_HEIGHT_DP] == 34f) prefs[Keys.IDLE_HEIGHT_DP] = 30f
+            if (prefs[Keys.EXPANDED_WIDTH_DP] == 360f) prefs[Keys.EXPANDED_WIDTH_DP] = 336f
+            if (prefs[Keys.CORNER_RADIUS_DP] == 36f) prefs[Keys.CORNER_RADIUS_DP] = 28f
+        }
+    }
+
     suspend fun resetPositionDefaults() {
         update { current ->
             current.copy(
                 cutoutProfile = CutoutProfile.AUTO,
                 offsetXDp = 0f,
                 offsetYDp = 0f,
-                idleWidthDp = 112f,
-                idleHeightDp = 34f,
+                idleWidthDp = 84f,
+                idleHeightDp = 30f,
                 cutoutGapDp = 38f,
-                expandedWidthDp = 360f,
-                cornerRadiusDp = 36f
+                expandedWidthDp = 336f,
+                cornerRadiusDp = 28f
             )
         }
     }
@@ -190,17 +206,18 @@ class SettingsRepository(private val context: Context) {
             cutoutProfile = profile,
             offsetXDp = prefs[Keys.OFFSET_X_DP] ?: 0f,
             offsetYDp = prefs[Keys.OFFSET_Y_DP] ?: 0f,
-            idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 112f,
-            idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 34f,
+            idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 84f,
+            idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 30f,
             cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 38f,
-            expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 360f,
-            cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 36f,
+            expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 336f,
+            cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 28f,
             showBorder = prefs[Keys.SHOW_BORDER] ?: true,
             hideWhenIdle = prefs[Keys.HIDE_WHEN_IDLE] ?: false,
             hideInLandscape = prefs[Keys.HIDE_IN_LANDSCAPE] ?: true,
             showOnLockScreen = prefs[Keys.SHOW_ON_LOCK_SCREEN] ?: true,
             enableHaptics = prefs[Keys.ENABLE_HAPTICS] ?: true,
             enableDualActivities = prefs[Keys.ENABLE_DUAL_ACTIVITIES] ?: true,
+            keepMediaWhenPaused = prefs[Keys.KEEP_MEDIA_WHEN_PAUSED] ?: false,
             notificationDismissSeconds = prefs[Keys.NOTIFICATION_DISMISS_SEC] ?: 4.5f,
             enableMedia = prefs[Keys.ENABLE_MEDIA] ?: true,
             enableTimers = prefs[Keys.ENABLE_TIMERS] ?: true,

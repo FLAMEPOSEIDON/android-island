@@ -50,6 +50,9 @@ object IslandStateManager {
     fun init(context: Context, repository: SettingsRepository) {
         if (initialized) return
         initialized = true
+        scope.launch {
+            repository.migrateSleekDefaultsIfNeeded()
+        }
         settingsJob = scope.launch {
             repository.settingsFlow.collect { latest ->
                 _settings.value = latest
@@ -428,7 +431,10 @@ object IslandStateManager {
 
     private fun pruneDisabledEvents(s: IslandSettings) {
         val toRemove = activeEvents.values
-            .filter { !isEventTypeEnabled(it, s) }
+            .filter { event ->
+                !isEventTypeEnabled(event, s) ||
+                    (event is IslandEvent.Media && !event.isDemo && !event.isPlaying && !s.keepMediaWhenPaused)
+            }
             .map { it.id }
         toRemove.forEach { id ->
             autoDismissJobs.remove(id)?.cancel()

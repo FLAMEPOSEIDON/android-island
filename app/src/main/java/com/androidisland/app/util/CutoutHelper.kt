@@ -28,40 +28,45 @@ object CutoutHelper {
             CutoutProfile.PIXEL_9 -> CutoutMetrics(
                 centerXRatio = 0.5f,
                 topDp = 12f,
-                heightDp = 36f,
-                cutoutWidthDp = 36f,
+                heightDp = 30f,
+                cutoutWidthDp = 30f,
+                centerYDp = 27f,
                 detected = true,
                 sourceLabel = "Pixel 9 Preset"
             )
             CutoutProfile.CENTER -> CutoutMetrics(
                 centerXRatio = 0.5f,
                 topDp = 10f,
-                heightDp = 34f,
-                cutoutWidthDp = 34f,
+                heightDp = 30f,
+                cutoutWidthDp = 30f,
+                centerYDp = 25f,
                 detected = false,
                 sourceLabel = "Center Punch-Hole"
             )
             CutoutProfile.LEFT -> CutoutMetrics(
                 centerXRatio = 0.14f,
                 topDp = 10f,
-                heightDp = 34f,
-                cutoutWidthDp = 36f,
+                heightDp = 30f,
+                cutoutWidthDp = 32f,
+                centerYDp = 25f,
                 detected = false,
                 sourceLabel = "Left Punch-Hole"
             )
             CutoutProfile.RIGHT -> CutoutMetrics(
                 centerXRatio = 0.86f,
                 topDp = 10f,
-                heightDp = 34f,
-                cutoutWidthDp = 36f,
+                heightDp = 30f,
+                cutoutWidthDp = 32f,
+                centerYDp = 25f,
                 detected = false,
                 sourceLabel = "Right Punch-Hole"
             )
             CutoutProfile.CUSTOM -> CutoutMetrics(
                 centerXRatio = 0.5f,
                 topDp = 10f,
-                heightDp = 34f,
-                cutoutWidthDp = 36f,
+                heightDp = 30f,
+                cutoutWidthDp = 30f,
+                centerYDp = 25f,
                 detected = false,
                 sourceLabel = "Custom Offset"
             )
@@ -74,13 +79,15 @@ object CutoutHelper {
                     if (topRect != null) {
                         val centerRatio = (topRect.exactCenterX() / widthPx.toFloat()).coerceIn(0.08f, 0.92f)
                         val topDp = (topRect.top / density).coerceIn(2f, 36f)
-                        val heightDp = (topRect.height() / density).coerceIn(26f, 48f)
-                        val cutoutWidthDp = (topRect.width() / density).coerceIn(24f, 120f)
+                        val heightDp = (topRect.height() / density).coerceIn(22f, 44f)
+                        val cutoutWidthDp = (topRect.width() / density).coerceIn(22f, 120f)
+                        val centerYDp = (topRect.exactCenterY() / density).coerceIn(14f, 44f)
                         return CutoutMetrics(
                             centerXRatio = centerRatio,
                             topDp = topDp,
                             heightDp = heightDp,
                             cutoutWidthDp = cutoutWidthDp,
+                            centerYDp = centerYDp,
                             detected = true,
                             sourceLabel = if (isPixel9Family()) {
                                 "Detected (Pixel 9)"
@@ -96,8 +103,9 @@ object CutoutHelper {
                     CutoutMetrics(
                         centerXRatio = 0.5f,
                         topDp = 12f,
-                        heightDp = 36f,
-                        cutoutWidthDp = 36f,
+                        heightDp = 30f,
+                        cutoutWidthDp = 30f,
+                        centerYDp = 27f,
                         detected = true,
                         sourceLabel = "Pixel 9 Default"
                     )
@@ -105,8 +113,9 @@ object CutoutHelper {
                     CutoutMetrics(
                         centerXRatio = 0.5f,
                         topDp = 10f,
-                        heightDp = 34f,
-                        cutoutWidthDp = 34f,
+                        heightDp = 30f,
+                        cutoutWidthDp = 30f,
+                        centerYDp = 25f,
                         detected = false,
                         sourceLabel = "Default Center"
                     )
