@@ -3,8 +3,10 @@ package com.androidisland.app.ui.overlay
 import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -12,11 +14,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,17 +54,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +80,10 @@ import com.androidisland.app.model.IslandAction
 import com.androidisland.app.model.IslandEvent
 import com.androidisland.app.ui.theme.IslandColors
 import kotlinx.coroutines.delay
+import kotlin.math.PI
 import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun AnimatedWaveform(
@@ -401,6 +413,149 @@ fun IslandActionChip(
             fontWeight = FontWeight.SemiBold,
             maxLines = 1
         )
+    }
+}
+
+@Composable
+fun PixelWavySlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit = {},
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    steps: Int = 0,
+    isAnimated: Boolean = true,
+    interactive: Boolean = true,
+    activeColor: Color = IslandColors.AccentCyan,
+    inactiveColor: Color = Color(0x33FFFFFF),
+    thumbColor: Color = Color.White,
+    showThumb: Boolean = true,
+    waveAmplitudeDp: Dp = 3.dp,
+    wavelengthDp: Dp = 22.dp,
+    strokeWidthDp: Dp = 3.dp,
+    modifier: Modifier = Modifier
+) {
+    val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.0001f)
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+
+    val ampScale by animateFloatAsState(
+        targetValue = if (isAnimated) 1f else 0f,
+        animationSpec = tween(durationMillis = 280),
+        label = "wave_amp"
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "wavy_track")
+    val phase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "wave_phase"
+    )
+
+    val currentOnChange by rememberUpdatedState(onValueChange)
+    val currentOnFinished by rememberUpdatedState(onValueChangeFinished)
+    val currentRange by rememberUpdatedState(valueRange)
+    val currentSteps by rememberUpdatedState(steps)
+
+    fun mapOffsetToValue(offsetX: Float, widthPx: Float): Float {
+        val rawFrac = (offsetX / widthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        val snappedFrac = if (currentSteps > 0) {
+            val segments = currentSteps + 1
+            (rawFrac * segments).roundToInt().toFloat() / segments.toFloat()
+        } else {
+            rawFrac
+        }
+        return currentRange.start + snappedFrac * (currentRange.endInclusive - currentRange.start)
+    }
+
+    val gestureModifier = if (interactive) {
+        Modifier
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    currentOnChange(mapOffsetToValue(offset.x, size.width.toFloat()))
+                    currentOnFinished()
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragEnd = { currentOnFinished() },
+                    onDragCancel = { currentOnFinished() },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        currentOnChange(mapOffsetToValue(change.position.x, size.width.toFloat()))
+                    }
+                )
+            }
+    } else {
+        Modifier
+    }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(24.dp)
+            .then(gestureModifier)
+    ) {
+        val strokePx = strokeWidthDp.toPx()
+        val thumbW = 4.dp.toPx()
+        val thumbH = 14.dp.toPx()
+        val padX = if (showThumb) thumbW / 2f + 1.dp.toPx() else strokePx / 2f
+        val usableW = (size.width - padX * 2f).coerceAtLeast(1f)
+        val centerY = size.height / 2f
+        val activeEndX = padX + usableW * fraction
+
+        // Straight subtle inactive track on the right
+        if (activeEndX < size.width - padX) {
+            val gap = if (showThumb) 5.dp.toPx() else 0f
+            val inactiveStart = (activeEndX + gap).coerceAtMost(size.width - padX)
+            drawLine(
+                color = inactiveColor,
+                start = Offset(inactiveStart, centerY),
+                end = Offset(size.width - padX, centerY),
+                strokeWidth = strokePx,
+                cap = StrokeCap.Round
+            )
+        }
+
+        // Animated Pixel squiggly wave active track on the left
+        if (activeEndX > padX) {
+            val ampPx = waveAmplitudeDp.toPx() * ampScale
+            val waveLenPx = wavelengthDp.toPx().coerceAtLeast(8f)
+            val stepPx = 2.dp.toPx().coerceAtLeast(2f)
+            val path = Path()
+            var x = padX
+            var first = true
+            while (x <= activeEndX) {
+                val distFromEnd = (activeEndX - x).coerceAtLeast(0f)
+                val edgeTaper = (distFromEnd / 10.dp.toPx()).coerceIn(0f, 1f)
+                val y = centerY + sin(((x - padX) / waveLenPx) * (2f * PI).toFloat() - phase) * ampPx * edgeTaper
+                if (first) {
+                    path.moveTo(x, y)
+                    first = false
+                } else {
+                    path.lineTo(x, y)
+                }
+                x += stepPx
+            }
+            path.lineTo(activeEndX, centerY)
+            drawPath(
+                path = path,
+                color = activeColor,
+                style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            )
+        }
+
+        // Iconic Pixel vertical pill thumb
+        if (showThumb) {
+            drawRoundRect(
+                color = thumbColor,
+                topLeft = Offset(activeEndX - thumbW / 2f, centerY - thumbH / 2f),
+                size = Size(thumbW, thumbH),
+                cornerRadius = CornerRadius(thumbW / 2f, thumbW / 2f)
+            )
+        }
     }
 }
 

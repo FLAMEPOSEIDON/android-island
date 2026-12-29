@@ -752,7 +752,7 @@ private fun ExpandedMediaCard(
         }
 
         Column {
-            Slider(
+            PixelWavySlider(
                 value = sliderValue,
                 onValueChange = { value ->
                     isDragging = true
@@ -768,12 +768,11 @@ private fun ExpandedMediaCard(
                         IslandNotificationListener.mediaSeekTo(targetMs)
                     }
                 },
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = IslandColors.AccentCyan,
-                    inactiveTrackColor = Color(0x33FFFFFF)
-                ),
-                modifier = Modifier.height(22.dp)
+                isAnimated = event.isPlaying,
+                activeColor = IslandColors.AccentCyan,
+                inactiveColor = Color(0x33FFFFFF),
+                thumbColor = Color.White,
+                modifier = Modifier.fillMaxWidth()
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1216,11 +1215,11 @@ private fun ExpandedFlashlightCard(
         }
 
         if (supportsBrightness) {
-            Slider(
+            PixelWavySlider(
                 value = sliderLevel,
                 onValueChange = { value ->
-                    val rounded = value.toInt().coerceIn(1, maxLevel)
-                    if (rounded != sliderLevel.toInt()) {
+                    val rounded = kotlin.math.round(value).toInt().coerceIn(1, maxLevel)
+                    if (rounded != kotlin.math.round(sliderLevel).toInt()) {
                         onPerformHaptic()
                         onSetStrength(rounded)
                     }
@@ -1233,14 +1232,12 @@ private fun ExpandedFlashlightCard(
                 },
                 valueRange = 1f..maxLevel.toFloat(),
                 steps = (maxLevel - 2).coerceAtLeast(0),
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = IslandColors.AccentYellow,
-                    inactiveTrackColor = Color(0x33FFFFFF)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(28.dp)
+                isAnimated = true,
+                activeColor = IslandColors.AccentYellow,
+                inactiveColor = Color(0x33FFFFFF),
+                thumbColor = Color.White,
+                waveAmplitudeDp = 2.6.dp,
+                modifier = Modifier.fillMaxWidth()
             )
         } else {
             Text(
@@ -1384,26 +1381,17 @@ private fun ExpandedProgressCard(event: IslandEvent.Progress) {
                 )
             }
         }
-        if (event.isIndeterminate) {
-            LinearProgressIndicator(
-                color = IslandColors.AccentBlue,
-                trackColor = Color(0x33FFFFFF),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(50))
-            )
-        } else {
-            LinearProgressIndicator(
-                progress = { fraction },
-                color = IslandColors.AccentBlue,
-                trackColor = Color(0x33FFFFFF),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(50))
-            )
-        }
+        PixelWavySlider(
+            value = if (event.isIndeterminate) 0.55f else fraction,
+            onValueChange = {},
+            isAnimated = true,
+            interactive = false,
+            showThumb = false,
+            activeColor = IslandColors.AccentBlue,
+            inactiveColor = Color(0x33FFFFFF),
+            waveAmplitudeDp = 2.5.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
