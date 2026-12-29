@@ -101,14 +101,14 @@ fun IslandOverlayContent(
     onSwapActivities: () -> Unit,
     onTurnOffFlashlight: (String?) -> Unit
 ) {
-    // Guarantee generous clearance around the physical camera hole on all devices
-    val effectiveGapDp = maxOf(settings.cutoutGapDp, cutoutMetrics.cutoutWidthDp + 12f)
-    val compactHeightDp = settings.idleHeightDp.coerceAtLeast(32f)
+    // Guarantee clean clearance around the camera hole while staying clear of status-bar icons
+    val effectiveGapDp = maxOf(settings.cutoutGapDp, cutoutMetrics.cutoutWidthDp + 8f)
+    val compactHeightDp = settings.idleHeightDp.coerceAtLeast(28f)
     val cutoutClearanceDp = (cutoutMetrics.heightDp + 6f).coerceIn(34f, 46f)
     val secondary = state.secondary
     val showBubble = state.mode == IslandMode.SPLIT && secondary != null
     val bubbleSizeDp = compactHeightDp
-    val bubbleGapDp = 6f
+    val bubbleGapDp = 5f
 
     // Symmetric left/right slot so the main pill NEVER shifts off the camera cutout in split mode
     val sideSlotWidth by animateDpAsState(
@@ -121,18 +121,18 @@ fun IslandOverlayContent(
         targetValue = when (state.mode) {
             IslandMode.IDLE -> settings.idleWidthDp.dp
             IslandMode.COMPACT -> when (state.primary) {
-                is IslandEvent.Media -> (effectiveGapDp + 86f).dp
-                is IslandEvent.Timer -> (effectiveGapDp + 114f).dp
-                is IslandEvent.Call -> (effectiveGapDp + 112f).dp
-                is IslandEvent.Charging -> (effectiveGapDp + 110f).dp
-                is IslandEvent.Bluetooth -> (effectiveGapDp + 98f).dp
-                is IslandEvent.Navigation -> (effectiveGapDp + 118f).dp
-                is IslandEvent.Notification -> (effectiveGapDp + 148f).dp
-                is IslandEvent.Privacy -> (effectiveGapDp + 98f).dp
-                is IslandEvent.Unlock -> (effectiveGapDp + 104f).dp
-                else -> (effectiveGapDp + 102f).dp
+                is IslandEvent.Media -> (effectiveGapDp + 68f).dp
+                is IslandEvent.Timer -> (effectiveGapDp + 94f).dp
+                is IslandEvent.Call -> (effectiveGapDp + 92f).dp
+                is IslandEvent.Charging -> (effectiveGapDp + 92f).dp
+                is IslandEvent.Bluetooth -> (effectiveGapDp + 82f).dp
+                is IslandEvent.Navigation -> (effectiveGapDp + 98f).dp
+                is IslandEvent.Notification -> (effectiveGapDp + 122f).dp
+                is IslandEvent.Privacy -> (effectiveGapDp + 82f).dp
+                is IslandEvent.Unlock -> (effectiveGapDp + 86f).dp
+                else -> (effectiveGapDp + 84f).dp
             }
-            IslandMode.SPLIT -> (effectiveGapDp + 108f).dp
+            IslandMode.SPLIT -> (effectiveGapDp + 80f).dp
             IslandMode.EXPANDED -> settings.expandedWidthDp.dp
         },
         animationSpec = spring(
@@ -144,7 +144,7 @@ fun IslandOverlayContent(
 
     val pillHeight by animateDpAsState(
         targetValue = when (state.mode) {
-            IslandMode.IDLE -> settings.idleHeightDp.coerceAtLeast(28f).dp
+            IslandMode.IDLE -> settings.idleHeightDp.coerceAtLeast(26f).dp
             IslandMode.COMPACT, IslandMode.SPLIT -> compactHeightDp.dp
             IslandMode.EXPANDED -> {
                 val baseContent = when (state.primary) {
@@ -304,20 +304,22 @@ fun IslandOverlayContent(
                 modifier = Modifier.width(sideSlotWidth),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                if (showBubble && secondary != null) {
-                    Box(
-                        modifier = Modifier
-                            .size(bubbleSizeDp.dp)
-                            .clip(CircleShape)
-                            .background(IslandColors.PureBlack)
-                            .border(1.dp, borderColor, CircleShape)
-                            .clickable {
-                                onPerformHaptic()
-                                onSwapActivities()
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        EventBadgeIcon(event = secondary, size = 17.dp)
+                if (showBubble) {
+                    secondary?.let { sec ->
+                        Box(
+                            modifier = Modifier
+                                .size(bubbleSizeDp.dp)
+                                .clip(CircleShape)
+                                .background(IslandColors.PureBlack)
+                                .border(1.dp, borderColor, CircleShape)
+                                .clickable {
+                                    onPerformHaptic()
+                                    onSwapActivities()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EventBadgeIcon(event = sec, size = 16.dp)
+                        }
                     }
                 }
             }

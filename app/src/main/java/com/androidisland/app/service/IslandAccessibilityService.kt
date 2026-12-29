@@ -286,15 +286,15 @@ class IslandAccessibilityService :
 
         val screenWidthPx = getRealScreenWidthPx()
         val metrics = cutoutMetricsState.value
-        val effectiveGapDp = maxOf(settings.cutoutGapDp, metrics.cutoutWidthDp + 12f)
-        val compactHeightDp = settings.idleHeightDp.coerceAtLeast(32f)
-        val bubbleSlotDp = compactHeightDp + 6f
+        val effectiveGapDp = maxOf(settings.cutoutGapDp, metrics.cutoutWidthDp + 8f)
+        val compactHeightDp = settings.idleHeightDp.coerceAtLeast(28f)
+        val bubbleSlotDp = compactHeightDp + 5f
         val cutoutClearanceDp = (metrics.heightDp + 6f).coerceIn(34f, 46f)
 
         val (targetWidthDp, targetHeightDp) = when (state.mode) {
-            IslandMode.IDLE -> (settings.idleWidthDp + 16f) to (settings.idleHeightDp.coerceAtLeast(28f) + 12f)
-            IslandMode.COMPACT -> (effectiveGapDp + 168f) to (compactHeightDp + 14f)
-            IslandMode.SPLIT -> (effectiveGapDp + 124f + (bubbleSlotDp * 2f) + 20f) to (compactHeightDp + 14f)
+            IslandMode.IDLE -> (settings.idleWidthDp + 16f) to (settings.idleHeightDp.coerceAtLeast(26f) + 12f)
+            IslandMode.COMPACT -> (effectiveGapDp + 140f) to (compactHeightDp + 12f)
+            IslandMode.SPLIT -> (effectiveGapDp + 96f + (bubbleSlotDp * 2f) + 16f) to (compactHeightDp + 12f)
             IslandMode.EXPANDED -> (settings.expandedWidthDp + 20f).coerceAtMost(screenWidthPx / density() - 4f) to (cutoutClearanceDp + 178f)
         }
 

@@ -82,9 +82,9 @@ class SettingsRepository(private val context: Context) {
                 cutoutProfile = profile,
                 offsetXDp = prefs[Keys.OFFSET_X_DP] ?: 0f,
                 offsetYDp = prefs[Keys.OFFSET_Y_DP] ?: 0f,
-                idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 84f,
-                idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 30f,
-                cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 38f,
+                idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 76f,
+                idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 28f,
+                cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 34f,
                 expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 336f,
                 cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 28f,
                 showBorder = prefs[Keys.SHOW_BORDER] ?: true,
@@ -170,9 +170,10 @@ class SettingsRepository(private val context: Context) {
         context.islandDataStore.edit { prefs ->
             if (prefs[Keys.LAYOUT_V2_APPLIED] == true) return@edit
             prefs[Keys.LAYOUT_V2_APPLIED] = true
-            // Upgrade untouched v1 bulky defaults to sleeker v2 defaults
-            if (prefs[Keys.IDLE_WIDTH_DP] == 112f) prefs[Keys.IDLE_WIDTH_DP] = 84f
-            if (prefs[Keys.IDLE_HEIGHT_DP] == 34f) prefs[Keys.IDLE_HEIGHT_DP] = 30f
+            // Upgrade untouched v1 bulky defaults to sleeker Pixel 9-calibrated defaults
+            if (prefs[Keys.IDLE_WIDTH_DP] == 112f || prefs[Keys.IDLE_WIDTH_DP] == 84f) prefs[Keys.IDLE_WIDTH_DP] = 76f
+            if (prefs[Keys.IDLE_HEIGHT_DP] == 34f || prefs[Keys.IDLE_HEIGHT_DP] == 30f) prefs[Keys.IDLE_HEIGHT_DP] = 28f
+            if (prefs[Keys.CUTOUT_GAP_DP] == 38f) prefs[Keys.CUTOUT_GAP_DP] = 34f
             if (prefs[Keys.EXPANDED_WIDTH_DP] == 360f) prefs[Keys.EXPANDED_WIDTH_DP] = 336f
             if (prefs[Keys.CORNER_RADIUS_DP] == 36f) prefs[Keys.CORNER_RADIUS_DP] = 28f
         }
@@ -184,9 +185,9 @@ class SettingsRepository(private val context: Context) {
                 cutoutProfile = CutoutProfile.AUTO,
                 offsetXDp = 0f,
                 offsetYDp = 0f,
-                idleWidthDp = 84f,
-                idleHeightDp = 30f,
-                cutoutGapDp = 38f,
+                idleWidthDp = 76f,
+                idleHeightDp = 28f,
+                cutoutGapDp = 34f,
                 expandedWidthDp = 336f,
                 cornerRadiusDp = 28f
             )
@@ -206,9 +207,9 @@ class SettingsRepository(private val context: Context) {
             cutoutProfile = profile,
             offsetXDp = prefs[Keys.OFFSET_X_DP] ?: 0f,
             offsetYDp = prefs[Keys.OFFSET_Y_DP] ?: 0f,
-            idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 84f,
-            idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 30f,
-            cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 38f,
+            idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 76f,
+            idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 28f,
+            cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 34f,
             expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 336f,
             cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 28f,
             showBorder = prefs[Keys.SHOW_BORDER] ?: true,
