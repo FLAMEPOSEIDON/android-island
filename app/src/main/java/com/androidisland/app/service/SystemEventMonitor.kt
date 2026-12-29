@@ -10,8 +10,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.AudioRecordingConfiguration
+import android.media.MediaRecorder
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -102,12 +104,47 @@ class SystemEventMonitor(private val context: Context) {
 
     private val audioRecordingCallback = object : AudioManager.AudioRecordingCallback() {
         override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>?) {
-            val active = !configs.isNullOrEmpty()
+            // Filter out loopback/submix/playback-capture sessions (e.g., Pixel Adaptive Sound,
+            // Now Playing, Live Caption, or unmuted Reels/video audio HAL streams) and silenced clients.
+            val active = configs.orEmpty().any { isRealMicRecording(it) }
             if (micActive != active) {
                 micActive = active
                 updatePrivacyState()
             }
         }
+    }
+
+    private fun isRealMicRecording(config: AudioRecordingConfiguration): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && config.isClientSilenced) {
+            return false
+        }
+
+        val source = config.clientAudioSource
+        val isMicSource = source == MediaRecorder.AudioSource.MIC ||
+            source == MediaRecorder.AudioSource.CAMCORDER ||
+            source == MediaRecorder.AudioSource.VOICE_RECOGNITION ||
+            source == MediaRecorder.AudioSource.VOICE_COMMUNICATION ||
+            source == MediaRecorder.AudioSource.UNPROCESSED ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                source == MediaRecorder.AudioSource.VOICE_PERFORMANCE)
+        if (!isMicSource) return false
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val device = config.audioDevice
+            if (device != null) {
+                val type = device.type
+                val isMicDevice = type == AudioDeviceInfo.TYPE_BUILTIN_MIC ||
+                    type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    type == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                    type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+                if (!isMicDevice) return false
+            }
+        }
+
+        return true
     }
 
     fun start() {
