@@ -27,10 +27,10 @@ object CutoutHelper {
         return when (profile) {
             CutoutProfile.PIXEL_9 -> CutoutMetrics(
                 centerXRatio = 0.5f,
-                topDp = 12f,
-                heightDp = 30f,
+                topDp = 15f,
+                heightDp = 34f,
                 cutoutWidthDp = 30f,
-                centerYDp = 27f,
+                centerYDp = 32f,
                 detected = true,
                 sourceLabel = "Pixel 9 Preset"
             )
@@ -102,10 +102,10 @@ object CutoutHelper {
                 if (isPixel9Family()) {
                     CutoutMetrics(
                         centerXRatio = 0.5f,
-                        topDp = 12f,
-                        heightDp = 30f,
+                        topDp = 15f,
+                        heightDp = 34f,
                         cutoutWidthDp = 30f,
-                        centerYDp = 27f,
+                        centerYDp = 32f,
                         detected = true,
                         sourceLabel = "Pixel 9 Default"
                     )

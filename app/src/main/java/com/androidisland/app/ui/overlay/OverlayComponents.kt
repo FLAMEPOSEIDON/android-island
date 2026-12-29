@@ -39,10 +39,9 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -293,9 +292,9 @@ fun EventBadgeIcon(
         )
         is IslandEvent.Ringer -> Icon(
             imageVector = when (event.ringerMode) {
-                0 -> Icons.Rounded.VolumeOff
+                0 -> Icons.AutoMirrored.Rounded.VolumeOff
                 1 -> Icons.Rounded.Vibration
-                else -> Icons.Rounded.VolumeUp
+                else -> Icons.AutoMirrored.Rounded.VolumeUp
             },
             contentDescription = null,
             tint = if (event.ringerMode == 0) IslandColors.AccentRed else IslandColors.AccentOrange,

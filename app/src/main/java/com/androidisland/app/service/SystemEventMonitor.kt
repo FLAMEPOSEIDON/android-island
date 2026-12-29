@@ -120,9 +120,10 @@ class SystemEventMonitor(private val context: Context) {
         }
 
         val source = config.clientAudioSource
+        // Exclude VOICE_RECOGNITION / HOTWORD / REMOTE_SUBMIX because Pixel ambient features
+        // (Now Playing, Adaptive Sound, Assistant hotword) keep those open without active user recording.
         val isMicSource = source == MediaRecorder.AudioSource.MIC ||
             source == MediaRecorder.AudioSource.CAMCORDER ||
-            source == MediaRecorder.AudioSource.VOICE_RECOGNITION ||
             source == MediaRecorder.AudioSource.VOICE_COMMUNICATION ||
             source == MediaRecorder.AudioSource.UNPROCESSED ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&

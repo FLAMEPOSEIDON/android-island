@@ -286,15 +286,15 @@ class IslandAccessibilityService :
 
         val screenWidthPx = getRealScreenWidthPx()
         val metrics = cutoutMetricsState.value
-        val effectiveGapDp = maxOf(settings.cutoutGapDp, metrics.cutoutWidthDp + 8f)
-        val compactHeightDp = settings.idleHeightDp.coerceAtLeast(28f)
-        val bubbleSlotDp = compactHeightDp + 5f
-        val cutoutClearanceDp = (metrics.heightDp + 6f).coerceIn(34f, 46f)
+        val effectiveGapDp = maxOf(settings.cutoutGapDp, metrics.cutoutWidthDp + 4f)
+        val compactHeightDp = settings.idleHeightDp.coerceAtLeast(30f)
+        val cutoutClearanceDp = (metrics.heightDp + 6f).coerceIn(36f, 48f)
 
         val (targetWidthDp, targetHeightDp) = when (state.mode) {
-            IslandMode.IDLE -> (settings.idleWidthDp + 16f) to (settings.idleHeightDp.coerceAtLeast(26f) + 12f)
-            IslandMode.COMPACT -> (effectiveGapDp + 140f) to (compactHeightDp + 12f)
-            IslandMode.SPLIT -> (effectiveGapDp + 96f + (bubbleSlotDp * 2f) + 16f) to (compactHeightDp + 12f)
+            IslandMode.IDLE -> (settings.idleWidthDp + 16f) to (settings.idleHeightDp.coerceAtLeast(28f) + 12f)
+            IslandMode.COMPACT -> (effectiveGapDp + 148f) to (compactHeightDp + 12f)
+            // Symmetric unified dual pill (no dangling side bubble) — equal width both sides of camera
+            IslandMode.SPLIT -> (effectiveGapDp + 126f) to (compactHeightDp + 12f)
             IslandMode.EXPANDED -> (settings.expandedWidthDp + 20f).coerceAtMost(screenWidthPx / density() - 4f) to (cutoutClearanceDp + 178f)
         }
 
@@ -351,10 +351,7 @@ class IslandAccessibilityService :
 
     private fun performIslandHaptic(settings: IslandSettings) {
         if (!settings.enableHaptics) return
-        rootContainer?.performHapticFeedback(
-            HapticFeedbackConstants.CLOCK_TICK,
-            HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
-        )
+        rootContainer?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
     private fun getRealScreenWidthPx(): Int {

@@ -40,7 +40,7 @@ class SettingsRepository(private val context: Context) {
         val ENABLE_DUAL_ACTIVITIES = booleanPreferencesKey("enable_dual_activities")
         val KEEP_MEDIA_WHEN_PAUSED = booleanPreferencesKey("keep_media_when_paused")
         val NOTIFICATION_DISMISS_SEC = floatPreferencesKey("notification_dismiss_sec")
-        val LAYOUT_V2_APPLIED = booleanPreferencesKey("layout_v2_applied")
+        val LAYOUT_V3_APPLIED = booleanPreferencesKey("layout_v3_applied")
 
         val ENABLE_MEDIA = booleanPreferencesKey("enable_media")
         val ENABLE_TIMERS = booleanPreferencesKey("enable_timers")
@@ -82,8 +82,8 @@ class SettingsRepository(private val context: Context) {
                 cutoutProfile = profile,
                 offsetXDp = prefs[Keys.OFFSET_X_DP] ?: 0f,
                 offsetYDp = prefs[Keys.OFFSET_Y_DP] ?: 0f,
-                idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 76f,
-                idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 28f,
+                idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 92f,
+                idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 34f,
                 cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 34f,
                 expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 336f,
                 cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 28f,
@@ -107,7 +107,7 @@ class SettingsRepository(private val context: Context) {
                 enableNavigation = prefs[Keys.ENABLE_NAVIGATION] ?: true,
                 enableProgress = prefs[Keys.ENABLE_PROGRESS] ?: true,
                 enableNotifications = prefs[Keys.ENABLE_NOTIFICATIONS] ?: true,
-                enablePrivacyIndicators = prefs[Keys.ENABLE_PRIVACY] ?: true,
+                enablePrivacyIndicators = prefs[Keys.ENABLE_PRIVACY] ?: false,
                 enableUnlockAnimation = prefs[Keys.ENABLE_UNLOCK] ?: true,
 
                 appFilterMode = filterMode,
@@ -168,25 +168,29 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun migrateSleekDefaultsIfNeeded() {
         context.islandDataStore.edit { prefs ->
-            if (prefs[Keys.LAYOUT_V2_APPLIED] == true) return@edit
-            prefs[Keys.LAYOUT_V2_APPLIED] = true
-            // Upgrade untouched v1 bulky defaults to sleeker Pixel 9-calibrated defaults
-            if (prefs[Keys.IDLE_WIDTH_DP] == 112f || prefs[Keys.IDLE_WIDTH_DP] == 84f) prefs[Keys.IDLE_WIDTH_DP] = 76f
-            if (prefs[Keys.IDLE_HEIGHT_DP] == 34f || prefs[Keys.IDLE_HEIGHT_DP] == 30f) prefs[Keys.IDLE_HEIGHT_DP] = 28f
-            if (prefs[Keys.CUTOUT_GAP_DP] == 38f) prefs[Keys.CUTOUT_GAP_DP] = 34f
-            if (prefs[Keys.EXPANDED_WIDTH_DP] == 360f) prefs[Keys.EXPANDED_WIDTH_DP] = 336f
-            if (prefs[Keys.CORNER_RADIUS_DP] == 36f) prefs[Keys.CORNER_RADIUS_DP] = 28f
+            if (prefs[Keys.LAYOUT_V3_APPLIED] == true) return@edit
+            prefs[Keys.LAYOUT_V3_APPLIED] = true
+            // Apply exact Pixel 9 calibrated sizing from user testing (islandsize.png)
+            prefs[Keys.OFFSET_X_DP] = 0f
+            prefs[Keys.OFFSET_Y_DP] = 0f
+            prefs[Keys.IDLE_WIDTH_DP] = 92f
+            prefs[Keys.IDLE_HEIGHT_DP] = 34f
+            prefs[Keys.CUTOUT_GAP_DP] = 34f
+            prefs[Keys.EXPANDED_WIDTH_DP] = 336f
+            prefs[Keys.CORNER_RADIUS_DP] = 28f
+            // Disable ambient privacy dots by default to avoid Tensor/Pixel false mic indicators
+            prefs[Keys.ENABLE_PRIVACY] = false
         }
     }
 
     suspend fun resetPositionDefaults() {
         update { current ->
             current.copy(
-                cutoutProfile = CutoutProfile.AUTO,
+                cutoutProfile = CutoutProfile.PIXEL_9,
                 offsetXDp = 0f,
                 offsetYDp = 0f,
-                idleWidthDp = 76f,
-                idleHeightDp = 28f,
+                idleWidthDp = 92f,
+                idleHeightDp = 34f,
                 cutoutGapDp = 34f,
                 expandedWidthDp = 336f,
                 cornerRadiusDp = 28f
@@ -207,8 +211,8 @@ class SettingsRepository(private val context: Context) {
             cutoutProfile = profile,
             offsetXDp = prefs[Keys.OFFSET_X_DP] ?: 0f,
             offsetYDp = prefs[Keys.OFFSET_Y_DP] ?: 0f,
-            idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 76f,
-            idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 28f,
+            idleWidthDp = prefs[Keys.IDLE_WIDTH_DP] ?: 92f,
+            idleHeightDp = prefs[Keys.IDLE_HEIGHT_DP] ?: 34f,
             cutoutGapDp = prefs[Keys.CUTOUT_GAP_DP] ?: 34f,
             expandedWidthDp = prefs[Keys.EXPANDED_WIDTH_DP] ?: 336f,
             cornerRadiusDp = prefs[Keys.CORNER_RADIUS_DP] ?: 28f,
@@ -231,7 +235,7 @@ class SettingsRepository(private val context: Context) {
             enableNavigation = prefs[Keys.ENABLE_NAVIGATION] ?: true,
             enableProgress = prefs[Keys.ENABLE_PROGRESS] ?: true,
             enableNotifications = prefs[Keys.ENABLE_NOTIFICATIONS] ?: true,
-            enablePrivacyIndicators = prefs[Keys.ENABLE_PRIVACY] ?: true,
+            enablePrivacyIndicators = prefs[Keys.ENABLE_PRIVACY] ?: false,
             enableUnlockAnimation = prefs[Keys.ENABLE_UNLOCK] ?: true,
             appFilterMode = filterMode,
             filteredPackages = prefs[Keys.FILTERED_PACKAGES] ?: emptySet()

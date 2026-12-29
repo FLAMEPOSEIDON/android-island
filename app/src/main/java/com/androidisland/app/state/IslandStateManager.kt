@@ -450,10 +450,16 @@ object IslandStateManager {
                 .thenByDescending { it.timestampMs }
         )
 
-        val primary: IslandEvent? = if (preferredPrimaryId != null) {
-            sorted.firstOrNull { it.id == preferredPrimaryId } ?: sorted.firstOrNull()
-        } else {
-            sorted.firstOrNull()
+        val preferred = preferredPrimaryId?.let { id ->
+            sorted.firstOrNull { it.id == id }
+        }
+        val top = sorted.firstOrNull()
+        val primary: IslandEvent? = when {
+            preferred != null && !(preferred is IslandEvent.Privacy && top != null && top !is IslandEvent.Privacy) -> preferred
+            else -> top
+        }
+        if (preferred is IslandEvent.Privacy && top != null && top !is IslandEvent.Privacy) {
+            preferredPrimaryId = null
         }
 
         if (primary == null) {

@@ -39,7 +39,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -390,7 +390,7 @@ fun HomeScreen(
                     DemoChip("Notification", Icons.Rounded.Notifications, IslandColors.AccentBlue) {
                         IslandStateManager.triggerDemo("notification")
                     }
-                    DemoChip("Silent Mode", Icons.Rounded.VolumeOff, IslandColors.AccentRed) {
+                    DemoChip("Silent Mode", Icons.AutoMirrored.Rounded.VolumeOff, IslandColors.AccentRed) {
                         IslandStateManager.triggerDemo("ringer")
                     }
                     DemoChip("Flashlight", Icons.Rounded.FlashlightOn, IslandColors.AccentYellow) {

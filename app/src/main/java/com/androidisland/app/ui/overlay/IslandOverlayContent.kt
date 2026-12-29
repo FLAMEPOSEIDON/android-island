@@ -49,8 +49,8 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Videocam
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,38 +101,29 @@ fun IslandOverlayContent(
     onSwapActivities: () -> Unit,
     onTurnOffFlashlight: (String?) -> Unit
 ) {
-    // Guarantee clean clearance around the camera hole while staying clear of status-bar icons
-    val effectiveGapDp = maxOf(settings.cutoutGapDp, cutoutMetrics.cutoutWidthDp + 8f)
-    val compactHeightDp = settings.idleHeightDp.coerceAtLeast(28f)
-    val cutoutClearanceDp = (cutoutMetrics.heightDp + 6f).coerceIn(34f, 46f)
+    // Guarantee equal horizontal extension on both sides of the camera hole
+    val effectiveGapDp = maxOf(settings.cutoutGapDp, cutoutMetrics.cutoutWidthDp + 4f)
+    val compactHeightDp = settings.idleHeightDp.coerceAtLeast(30f)
+    val cutoutClearanceDp = (cutoutMetrics.heightDp + 6f).coerceIn(36f, 48f)
     val secondary = state.secondary
-    val showBubble = state.mode == IslandMode.SPLIT && secondary != null
-    val bubbleSizeDp = compactHeightDp
-    val bubbleGapDp = 5f
-
-    // Symmetric left/right slot so the main pill NEVER shifts off the camera cutout in split mode
-    val sideSlotWidth by animateDpAsState(
-        targetValue = if (showBubble) (bubbleSizeDp + bubbleGapDp).dp else 0.dp,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
-        label = "side_slot_width"
-    )
 
     val pillWidth by animateDpAsState(
         targetValue = when (state.mode) {
             IslandMode.IDLE -> settings.idleWidthDp.dp
             IslandMode.COMPACT -> when (state.primary) {
-                is IslandEvent.Media -> (effectiveGapDp + 68f).dp
-                is IslandEvent.Timer -> (effectiveGapDp + 94f).dp
-                is IslandEvent.Call -> (effectiveGapDp + 92f).dp
-                is IslandEvent.Charging -> (effectiveGapDp + 92f).dp
-                is IslandEvent.Bluetooth -> (effectiveGapDp + 82f).dp
-                is IslandEvent.Navigation -> (effectiveGapDp + 98f).dp
-                is IslandEvent.Notification -> (effectiveGapDp + 122f).dp
-                is IslandEvent.Privacy -> (effectiveGapDp + 82f).dp
-                is IslandEvent.Unlock -> (effectiveGapDp + 86f).dp
-                else -> (effectiveGapDp + 84f).dp
+                is IslandEvent.Media -> (effectiveGapDp + 76f).dp
+                is IslandEvent.Timer -> (effectiveGapDp + 102f).dp
+                is IslandEvent.Call -> (effectiveGapDp + 100f).dp
+                is IslandEvent.Charging -> (effectiveGapDp + 98f).dp
+                is IslandEvent.Bluetooth -> (effectiveGapDp + 88f).dp
+                is IslandEvent.Navigation -> (effectiveGapDp + 106f).dp
+                is IslandEvent.Notification -> (effectiveGapDp + 128f).dp
+                is IslandEvent.Privacy -> (effectiveGapDp + 88f).dp
+                is IslandEvent.Unlock -> (effectiveGapDp + 92f).dp
+                else -> (effectiveGapDp + 90f).dp
             }
-            IslandMode.SPLIT -> (effectiveGapDp + 80f).dp
+            // Unified symmetric dual pill: exact same length left and right of the camera hole
+            IslandMode.SPLIT -> (effectiveGapDp + 106f).dp
             IslandMode.EXPANDED -> settings.expandedWidthDp.dp
         },
         animationSpec = spring(
@@ -144,7 +135,7 @@ fun IslandOverlayContent(
 
     val pillHeight by animateDpAsState(
         targetValue = when (state.mode) {
-            IslandMode.IDLE -> settings.idleHeightDp.coerceAtLeast(26f).dp
+            IslandMode.IDLE -> settings.idleHeightDp.coerceAtLeast(28f).dp
             IslandMode.COMPACT, IslandMode.SPLIT -> compactHeightDp.dp
             IslandMode.EXPANDED -> {
                 val baseContent = when (state.primary) {
@@ -188,141 +179,160 @@ fun IslandOverlayContent(
             .padding(top = 4.dp),
         contentAlignment = Alignment.TopCenter
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Invisible mirror slot keeps MainPill mathematically centered on the camera cutout
-            Spacer(modifier = Modifier.width(sideSlotWidth))
-
-            Box(
-                modifier = Modifier
-                    .width(pillWidth)
-                    .height(pillHeight)
-                    .then(
-                        if (state.mode == IslandMode.EXPANDED) {
-                            Modifier.shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .clip(shape)
-                    .background(IslandColors.PureBlack)
-                    .border(width = 1.dp, color = borderColor, shape = shape)
-                    .pointerInput(state.mode) {
-                        var dragAccum = 0f
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                if (dragAccum < -32f && state.mode == IslandMode.EXPANDED) {
-                                    onPerformHaptic()
-                                    onCollapse()
-                                } else if (dragAccum > 32f && state.mode != IslandMode.EXPANDED && state.primary != null) {
-                                    onPerformHaptic()
-                                    onToggleExpand()
-                                }
-                                dragAccum = 0f
-                            },
-                            onVerticalDrag = { _, dragAmount ->
-                                dragAccum += dragAmount
-                            }
-                        )
+        Box(
+            modifier = Modifier
+                .width(pillWidth)
+                .height(pillHeight)
+                .then(
+                    if (state.mode == IslandMode.EXPANDED) {
+                        Modifier.shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                    } else {
+                        Modifier
                     }
-                    .pointerInput(state.primary?.id, state.mode) {
-                        var horizAccum = 0f
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                if (horizAccum > 56f || horizAccum < -56f) {
-                                    if (state.mode == IslandMode.SPLIT) {
-                                        onPerformHaptic()
-                                        onSwapActivities()
-                                    } else if (state.primary?.isTransient == true) {
-                                        onPerformHaptic()
-                                        onDismiss()
-                                    }
-                                }
-                                horizAccum = 0f
-                            },
-                            onHorizontalDrag = { _, dragAmount ->
-                                horizAccum += dragAmount
-                            }
-                        )
-                    }
-                    .combinedClickable(
-                        onClick = {
-                            if (state.primary != null) {
+                )
+                .clip(shape)
+                .background(IslandColors.PureBlack)
+                .border(width = 1.dp, color = borderColor, shape = shape)
+                .pointerInput(state.mode) {
+                    var dragAccum = 0f
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (dragAccum < -32f && state.mode == IslandMode.EXPANDED) {
+                                onPerformHaptic()
+                                onCollapse()
+                            } else if (dragAccum > 32f && state.mode != IslandMode.EXPANDED && state.primary != null) {
                                 onPerformHaptic()
                                 onToggleExpand()
                             }
+                            dragAccum = 0f
                         },
-                        onLongClick = {
-                            if (state.primary != null) {
-                                onPerformHaptic()
-                                val intent = state.primary.contentIntent
-                                if (intent != null && state.mode == IslandMode.EXPANDED) {
-                                    IslandNotificationListener.sendPendingIntent(intent)
-                                    onCollapse()
-                                } else {
-                                    onToggleExpand()
-                                }
-                            }
+                        onVerticalDrag = { _, dragAmount ->
+                            dragAccum += dragAmount
                         }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                AnimatedContent(
-                    targetState = Triple(state.mode, state.primary?.id, state.primary),
-                    contentKey = { (mode, id, _) -> "${mode.name}_${id.orEmpty()}" },
-                    transitionSpec = {
-                        (fadeIn() + scaleIn(initialScale = 0.95f)) togetherWith
-                            (fadeOut() + scaleOut(targetScale = 0.95f))
-                    },
-                    label = "island_content"
-                ) { (mode, _, event) ->
-                    if (mode == IslandMode.IDLE || event == null) {
-                        Spacer(modifier = Modifier.fillMaxSize())
-                    } else if (mode == IslandMode.EXPANDED) {
-                        ExpandedEventContent(
-                            event = event,
-                            secondary = secondary,
-                            cutoutClearanceDp = cutoutClearanceDp,
-                            onCollapse = onCollapse,
-                            onDismiss = onDismiss,
-                            onSwapActivities = onSwapActivities,
-                            onTurnOffFlashlight = onTurnOffFlashlight,
-                            onPerformHaptic = onPerformHaptic
-                        )
-                    } else {
-                        CompactEventContent(
-                            event = event,
-                            cutoutGapDp = effectiveGapDp
-                        )
-                    }
+                    )
                 }
-            }
-
-            // Right slot for detached secondary bubble in dual/split mode
-            Box(
-                modifier = Modifier.width(sideSlotWidth),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                if (showBubble) {
-                    secondary?.let { sec ->
-                        Box(
-                            modifier = Modifier
-                                .size(bubbleSizeDp.dp)
-                                .clip(CircleShape)
-                                .background(IslandColors.PureBlack)
-                                .border(1.dp, borderColor, CircleShape)
-                                .clickable {
+                .pointerInput(state.primary?.id, state.mode) {
+                    var horizAccum = 0f
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (horizAccum > 56f || horizAccum < -56f) {
+                                if (state.mode == IslandMode.SPLIT) {
                                     onPerformHaptic()
                                     onSwapActivities()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            EventBadgeIcon(event = sec, size = 16.dp)
+                                } else if (state.primary?.isTransient == true) {
+                                    onPerformHaptic()
+                                    onDismiss()
+                                }
+                            }
+                            horizAccum = 0f
+                        },
+                        onHorizontalDrag = { _, dragAmount ->
+                            horizAccum += dragAmount
+                        }
+                    )
+                }
+                .combinedClickable(
+                    onClick = {
+                        if (state.primary != null) {
+                            onPerformHaptic()
+                            onToggleExpand()
+                        }
+                    },
+                    onLongClick = {
+                        if (state.primary != null) {
+                            onPerformHaptic()
+                            val intent = state.primary.contentIntent
+                            if (intent != null && state.mode == IslandMode.EXPANDED) {
+                                IslandNotificationListener.sendPendingIntent(intent)
+                                onCollapse()
+                            } else {
+                                onToggleExpand()
+                            }
                         }
                     }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = Triple(state.mode, "${state.primary?.id}_${state.secondary?.id}", state.primary),
+                contentKey = { (mode, ids, _) -> "${mode.name}_$ids" },
+                transitionSpec = {
+                    (fadeIn() + scaleIn(initialScale = 0.95f)) togetherWith
+                        (fadeOut() + scaleOut(targetScale = 0.95f))
+                },
+                label = "island_content"
+            ) { (mode, _, event) ->
+                if (mode == IslandMode.IDLE || event == null) {
+                    Spacer(modifier = Modifier.fillMaxSize())
+                } else if (mode == IslandMode.EXPANDED) {
+                    ExpandedEventContent(
+                        event = event,
+                        secondary = secondary,
+                        cutoutClearanceDp = cutoutClearanceDp,
+                        onCollapse = onCollapse,
+                        onDismiss = onDismiss,
+                        onSwapActivities = onSwapActivities,
+                        onTurnOffFlashlight = onTurnOffFlashlight,
+                        onPerformHaptic = onPerformHaptic
+                    )
+                } else if (mode == IslandMode.SPLIT && secondary != null) {
+                    SplitDualEventContent(
+                        primary = event,
+                        secondary = secondary,
+                        cutoutGapDp = effectiveGapDp,
+                        onPrimaryClick = {
+                            onPerformHaptic()
+                            onToggleExpand()
+                        },
+                        onSecondaryClick = {
+                            onPerformHaptic()
+                            onSwapActivities()
+                        }
+                    )
+                } else {
+                    CompactEventContent(
+                        event = event,
+                        cutoutGapDp = effectiveGapDp
+                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SplitDualEventContent(
+    primary: IslandEvent,
+    secondary: IslandEvent,
+    cutoutGapDp: Float,
+    onPrimaryClick: () -> Unit,
+    onSecondaryClick: () -> Unit
+) {
+    // Perfectly symmetric wings extending the exact same length from both sides of the camera hole
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onPrimaryClick),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            EventBadgeIcon(event = primary, size = 20.dp)
+        }
+
+        Spacer(modifier = Modifier.width(cutoutGapDp.dp))
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .clickable(onClick = onSecondaryClick),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            EventBadgeIcon(event = secondary, size = 20.dp)
         }
     }
 }
@@ -567,9 +577,9 @@ private fun ExpandedEventContent(
                 icon = {
                     Icon(
                         imageVector = when (event.ringerMode) {
-                            0 -> Icons.Rounded.VolumeOff
+                            0 -> Icons.AutoMirrored.Rounded.VolumeOff
                             1 -> Icons.Rounded.Vibration
-                            else -> Icons.Rounded.VolumeUp
+                            else -> Icons.AutoMirrored.Rounded.VolumeUp
                         },
                         contentDescription = null,
                         tint = if (event.ringerMode == 0) IslandColors.AccentRed else IslandColors.AccentOrange,

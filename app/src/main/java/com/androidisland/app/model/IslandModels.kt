@@ -252,10 +252,10 @@ data class IslandDisplayState(
 
 data class CutoutMetrics(
     val centerXRatio: Float = 0.5f,
-    val topDp: Float = 10f,
-    val heightDp: Float = 32f,
+    val topDp: Float = 15f,
+    val heightDp: Float = 34f,
     val cutoutWidthDp: Float = 30f,
-    val centerYDp: Float = 26f,
+    val centerYDp: Float = 32f,
     val detected: Boolean = false,
     val sourceLabel: String = "Default Center"
 )
@@ -265,8 +265,8 @@ data class IslandSettings(
     val cutoutProfile: CutoutProfile = CutoutProfile.AUTO,
     val offsetXDp: Float = 0f,
     val offsetYDp: Float = 0f,
-    val idleWidthDp: Float = 76f,
-    val idleHeightDp: Float = 28f,
+    val idleWidthDp: Float = 92f,
+    val idleHeightDp: Float = 34f,
     val cutoutGapDp: Float = 34f,
     val expandedWidthDp: Float = 336f,
     val cornerRadiusDp: Float = 28f,
@@ -291,7 +291,7 @@ data class IslandSettings(
     val enableNavigation: Boolean = true,
     val enableProgress: Boolean = true,
     val enableNotifications: Boolean = true,
-    val enablePrivacyIndicators: Boolean = true,
+    val enablePrivacyIndicators: Boolean = false,
     val enableUnlockAnimation: Boolean = true,
 
     // Per-app filtering
