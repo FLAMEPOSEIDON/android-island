@@ -169,6 +169,8 @@ sealed class IslandEvent {
         val etaText: String,
         val distanceText: String = "",
         val appIcon: Bitmap? = null,
+        val maneuverIcon: Bitmap? = null,
+        val actions: List<IslandAction> = emptyList(),
         override val contentIntent: PendingIntent? = null,
         override val timestampMs: Long = System.currentTimeMillis()
     ) : IslandEvent() {
@@ -218,6 +220,8 @@ sealed class IslandEvent {
         override val id: String = "system_flashlight",
         val enabled: Boolean,
         val cameraId: String? = null,
+        val strengthLevel: Int = 1,
+        val maxStrengthLevel: Int = 1,
         override val timestampMs: Long = System.currentTimeMillis()
     ) : IslandEvent() {
         override val packageName: String? = null

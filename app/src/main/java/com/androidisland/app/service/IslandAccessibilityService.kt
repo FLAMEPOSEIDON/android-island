@@ -189,8 +189,12 @@ class IslandAccessibilityService :
                         onCollapse = { IslandStateManager.collapse() },
                         onDismiss = { IslandStateManager.dismissCurrent() },
                         onSwapActivities = { IslandStateManager.swapPrimarySecondary() },
+                        onSwapAndExpand = { IslandStateManager.swapAndExpandSecondary() },
                         onTurnOffFlashlight = { cameraId ->
                             systemEventMonitor?.turnOffTorch(cameraId)
+                        },
+                        onSetTorchStrength = { cameraId, level ->
+                            systemEventMonitor?.setTorchStrength(cameraId, level)
                         }
                     )
                 }

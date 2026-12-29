@@ -99,7 +99,9 @@ fun IslandOverlayContent(
     onCollapse: () -> Unit,
     onDismiss: () -> Unit,
     onSwapActivities: () -> Unit,
-    onTurnOffFlashlight: (String?) -> Unit
+    onSwapAndExpand: () -> Unit,
+    onTurnOffFlashlight: (String?) -> Unit,
+    onSetTorchStrength: (String?, Int) -> Unit
 ) {
     val shouldHide = !settings.masterEnabled ||
         (state.isLandscape && settings.hideInLandscape) ||
@@ -149,11 +151,11 @@ fun IslandOverlayContent(
                     is IslandEvent.Call -> 98f
                     is IslandEvent.Notification -> 94f
                     is IslandEvent.Timer -> 92f
-                    is IslandEvent.Navigation -> 80f
+                    is IslandEvent.Navigation -> 104f
                     is IslandEvent.Progress -> 76f
                     is IslandEvent.Charging,
                     is IslandEvent.Bluetooth -> 74f
-                    is IslandEvent.Flashlight -> 72f
+                    is IslandEvent.Flashlight -> 108f
                     else -> 62f
                 }
                 val switchBarExtra = if (secondary != null) 22f else 0f
@@ -279,6 +281,7 @@ fun IslandOverlayContent(
                         onDismiss = onDismiss,
                         onSwapActivities = onSwapActivities,
                         onTurnOffFlashlight = onTurnOffFlashlight,
+                        onSetTorchStrength = onSetTorchStrength,
                         onPerformHaptic = onPerformHaptic
                     )
                 } else if (mode == IslandMode.SPLIT && secondary != null) {
@@ -292,7 +295,7 @@ fun IslandOverlayContent(
                         },
                         onSecondaryClick = {
                             onPerformHaptic()
-                            onSwapActivities()
+                            onSwapAndExpand()
                         }
                     )
                 } else {
@@ -506,6 +509,7 @@ private fun ExpandedEventContent(
     onDismiss: () -> Unit,
     onSwapActivities: () -> Unit,
     onTurnOffFlashlight: (String?) -> Unit,
+    onSetTorchStrength: (String?, Int) -> Unit,
     onPerformHaptic: () -> Unit
 ) {
     val handleAction: (IslandAction) -> Unit = { action ->
@@ -609,77 +613,25 @@ private fun ExpandedEventContent(
                 subtitle = if (event.enabled) "Enabled" else "Turned Off",
                 accent = IslandColors.AccentPurple
             )
-            is IslandEvent.Flashlight -> Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(IslandColors.AccentYellow.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FlashlightOn,
-                            contentDescription = null,
-                            tint = IslandColors.AccentYellow,
-                            modifier = Modifier.size(26.dp)
-                        )
+            is IslandEvent.Flashlight -> ExpandedFlashlightCard(
+                event = event,
+                onPerformHaptic = onPerformHaptic,
+                onTurnOff = {
+                    if (event.id.startsWith("demo_")) {
+                        onDismiss()
+                    } else {
+                        onTurnOffFlashlight(event.cameraId)
                     }
-                    Column {
-                        Text(
-                            text = "Flashlight",
-                            color = Color.White,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Torch is currently on",
-                            color = IslandColors.TextSecondary,
-                            fontSize = 12.sp
-                        )
+                },
+                onSetStrength = { level ->
+                    if (event.id.startsWith("demo_")) {
+                        IslandStateManager.updateDemoFlashlightStrength(level)
+                    } else {
+                        onSetTorchStrength(event.cameraId, level)
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(IslandColors.AccentYellow.copy(alpha = 0.22f))
-                        .clickable {
-                            onPerformHaptic()
-                            if (event.id.startsWith("demo_")) {
-                                onDismiss()
-                            } else {
-                                onTurnOffFlashlight(event.cameraId)
-                            }
-                        }
-                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.FlashlightOff,
-                            contentDescription = null,
-                            tint = IslandColors.AccentYellow,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "Turn Off",
-                            color = IslandColors.AccentYellow,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-            is IslandEvent.Navigation -> ExpandedNavigationCard(event, onCollapse)
+            )
+            is IslandEvent.Navigation -> ExpandedNavigationCard(event, handleAction, onCollapse)
             is IslandEvent.Progress -> ExpandedProgressCard(event)
             is IslandEvent.Notification -> ExpandedNotificationCard(event, handleAction, onCollapse)
             is IslandEvent.Privacy -> ExpandedSimpleStatusCard(
@@ -1178,52 +1130,215 @@ private fun ExpandedBluetoothCard(event: IslandEvent.Bluetooth) {
 }
 
 @Composable
-private fun ExpandedNavigationCard(
-    event: IslandEvent.Navigation,
-    onCollapse: () -> Unit
+private fun ExpandedFlashlightCard(
+    event: IslandEvent.Flashlight,
+    onPerformHaptic: () -> Unit,
+    onTurnOff: () -> Unit,
+    onSetStrength: (Int) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable {
-                IslandNotificationListener.sendPendingIntent(event.contentIntent)
-                onCollapse()
-            },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    val maxLevel = event.maxStrengthLevel.coerceAtLeast(1)
+    val supportsBrightness = maxLevel > 1
+    var sliderLevel by remember(event.strengthLevel, maxLevel) {
+        mutableFloatStateOf(event.strengthLevel.coerceIn(1, maxLevel).toFloat())
+    }
+    val pct = ((sliderLevel / maxLevel.toFloat()) * 100f).toInt().coerceIn(0, 100)
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(IslandColors.AccentCyan.copy(alpha = 0.2f)),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Navigation,
-                contentDescription = null,
-                tint = IslandColors.AccentCyan,
-                modifier = Modifier.size(28.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(IslandColors.AccentYellow.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FlashlightOn,
+                        contentDescription = null,
+                        tint = IslandColors.AccentYellow,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = "Flashlight",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (supportsBrightness) "Brightness $pct%" else "Torch is on",
+                        color = IslandColors.AccentYellow,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(IslandColors.AccentYellow.copy(alpha = 0.22f))
+                    .clickable {
+                        onPerformHaptic()
+                        onTurnOff()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.FlashlightOff,
+                        contentDescription = null,
+                        tint = IslandColors.AccentYellow,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = "Off",
+                        color = IslandColors.AccentYellow,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        if (supportsBrightness) {
+            Slider(
+                value = sliderLevel,
+                onValueChange = { value ->
+                    val rounded = value.toInt().coerceIn(1, maxLevel)
+                    if (rounded != sliderLevel.toInt()) {
+                        onPerformHaptic()
+                        onSetStrength(rounded)
+                    }
+                    sliderLevel = value
+                },
+                onValueChangeFinished = {
+                    val target = kotlin.math.round(sliderLevel).toInt().coerceIn(1, maxLevel)
+                    sliderLevel = target.toFloat()
+                    onSetStrength(target)
+                },
+                valueRange = 1f..maxLevel.toFloat(),
+                steps = (maxLevel - 2).coerceAtLeast(0),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = IslandColors.AccentYellow,
+                    inactiveTrackColor = Color(0x33FFFFFF)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+            )
+        } else {
+            Text(
+                text = "Variable torch brightness isn't supported on this device",
+                color = IslandColors.TextSecondary,
+                fontSize = 11.sp
             )
         }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = event.instruction,
-                color = Color.White,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (event.distanceText.isNotBlank() || event.etaText.isNotBlank()) {
+    }
+}
+
+@Composable
+private fun ExpandedNavigationCard(
+    event: IslandEvent.Navigation,
+    onAction: (IslandAction) -> Unit,
+    onCollapse: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable {
+                    IslandNotificationListener.sendPendingIntent(event.contentIntent)
+                    onCollapse()
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BitmapAvatar(
+                bitmap = event.maneuverIcon ?: event.appIcon,
+                size = 44.dp,
+                cornerRadius = 12.dp
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(IslandColors.AccentCyan.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Navigation,
+                        contentDescription = null,
+                        tint = IslandColors.AccentCyan,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = listOf(event.distanceText, event.etaText)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" • "),
-                    color = IslandColors.AccentCyan,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    text = event.instruction,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
+                if (event.distanceText.isNotBlank()) {
+                    Text(
+                        text = event.distanceText,
+                        color = IslandColors.TextSecondary,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            if (event.etaText.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(IslandColors.AccentCyan.copy(alpha = 0.18f))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = event.etaText,
+                        color = IslandColors.AccentCyan,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        if (event.actions.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+            ) {
+                event.actions.take(2).forEach { action ->
+                    IslandActionChip(
+                        action = action,
+                        onClick = { onAction(action) }
+                    )
+                }
             }
         }
     }

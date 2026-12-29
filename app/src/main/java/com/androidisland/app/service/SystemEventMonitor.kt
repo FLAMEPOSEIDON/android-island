@@ -74,12 +74,33 @@ class SystemEventMonitor(private val context: Context) {
             if (torchEnabled == enabled) return
             torchEnabled = enabled
             if (enabled) {
+                val (currentLevel, maxLevel) = readTorchStrength(cameraId)
                 IslandStateManager.postEvent(
-                    IslandEvent.Flashlight(enabled = true, cameraId = cameraId)
+                    IslandEvent.Flashlight(
+                        enabled = true,
+                        cameraId = cameraId,
+                        strengthLevel = currentLevel,
+                        maxStrengthLevel = maxLevel
+                    )
                 )
             } else {
                 IslandStateManager.removeEvent("system_flashlight")
             }
+        }
+
+        override fun onTorchStrengthLevelChanged(cameraId: String, newStrengthLevel: Int) {
+            if (!isRearFlashCamera(cameraId)) return
+            activeTorchCameraId = cameraId
+            if (!torchEnabled) return
+            val (_, maxLevel) = readTorchStrength(cameraId)
+            IslandStateManager.postEvent(
+                IslandEvent.Flashlight(
+                    enabled = true,
+                    cameraId = cameraId,
+                    strengthLevel = newStrengthLevel.coerceIn(1, maxLevel),
+                    maxStrengthLevel = maxLevel
+                )
+            )
         }
 
         override fun onTorchModeUnavailable(cameraId: String) {
@@ -222,6 +243,47 @@ class SystemEventMonitor(private val context: Context) {
         }
         torchEnabled = false
         IslandStateManager.removeEvent("system_flashlight")
+    }
+
+    fun setTorchStrength(cameraId: String?, level: Int) {
+        val targetId = cameraId ?: activeTorchCameraId ?: findRearFlashCameraId() ?: return
+        if (level <= 0) {
+            turnOffTorch(targetId)
+            return
+        }
+        val (_, maxLevel) = readTorchStrength(targetId)
+        val clamped = level.coerceIn(1, maxLevel)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && maxLevel > 1) {
+                cameraManager?.turnOnTorchWithStrengthLevel(targetId, clamped)
+            } else {
+                cameraManager?.setTorchMode(targetId, true)
+            }
+        } catch (_: Exception) {
+        }
+        torchEnabled = true
+        IslandStateManager.postEvent(
+            IslandEvent.Flashlight(
+                enabled = true,
+                cameraId = targetId,
+                strengthLevel = clamped,
+                maxStrengthLevel = maxLevel
+            )
+        )
+    }
+
+    private fun readTorchStrength(cameraId: String): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return 1 to 1
+        return try {
+            val chars = cameraManager?.getCameraCharacteristics(cameraId)
+            val maxLevel = (chars?.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1)
+                .coerceAtLeast(1)
+            val current = (cameraManager?.getTorchStrengthLevel(cameraId) ?: 1)
+                .coerceIn(1, maxLevel)
+            current to maxLevel
+        } catch (_: Exception) {
+            1 to 1
+        }
     }
 
     private fun handleBatteryChanged(intent: Intent) {

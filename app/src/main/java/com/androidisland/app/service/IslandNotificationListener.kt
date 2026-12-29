@@ -338,28 +338,55 @@ class IslandNotificationListener : NotificationListenerService() {
             return
         }
 
-        // 2. Timers, Stopwatches, Alarms
-        if (isTimerNotification(pkg, notification, extras)) {
-            val isCountDown = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        // 2. Timers, Stopwatches, Alarms (including Google Clock custom RemoteViews stopwatch!)
+        if (isTimerNotification(pkg, sbn.isOngoing, notification, extras)) {
+            val actionLabels = notification.actions?.mapNotNull { it.title?.toString()?.lowercase() }.orEmpty()
+            val channelId = notification.channelId?.lowercase().orEmpty()
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+            val combinedText = listOfNotNull(title, text, subText, channelId).joinToString(" ").lowercase()
+
+            val looksLikeStopwatch = notification.category == "stopwatch" ||
+                channelId.contains("stopwatch") ||
+                combinedText.contains("stopwatch") ||
+                actionLabels.any { it.contains("lap") || it.contains("reset") }
+
+            val isCountDown = if (looksLikeStopwatch) {
+                false
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
             } else {
                 false
             }
-            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-            val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-            val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()
+
             val label = when {
-                !title.isNullOrBlank() && title.length <= 28 -> title
+                !title.isNullOrBlank() && title.length <= 28 && !title.matches(Regex("^\\d{1,2}:\\d{2}(:\\d{2})?$")) -> title
+                looksLikeStopwatch -> "Stopwatch"
                 !subText.isNullOrBlank() -> subText
                 isCountDown -> "Timer"
                 else -> "Stopwatch"
             }
-            val baseElapsed = if (notification.`when` > 0L) {
-                SystemClock.elapsedRealtime() + (notification.`when` - System.currentTimeMillis())
-            } else {
-                SystemClock.elapsedRealtime()
+
+            val rawWhen = when {
+                notification.`when` > 0L -> notification.`when`
+                sbn.postTime > 0L -> sbn.postTime
+                else -> System.currentTimeMillis()
             }
-            val paused = !text.isNullOrBlank() && text.contains("pause", ignoreCase = true)
+            val baseElapsed = SystemClock.elapsedRealtime() + (rawWhen - System.currentTimeMillis())
+
+            val paused = (!text.isNullOrBlank() && text.contains("pause", ignoreCase = true)) ||
+                actionLabels.any { it.contains("resume") || it == "start" }
+
+            // If paused stopwatch shows a static time string in title/text, display it cleanly
+            val timeRegex = Regex("\\b\\d{1,2}:\\d{2}(?::\\d{2})?\\b")
+            val pausedTime = if (paused) {
+                timeRegex.find(title.orEmpty())?.value
+                    ?: timeRegex.find(text.orEmpty())?.value
+            } else {
+                null
+            }
+
             trackedTimers.add(key)
             IslandStateManager.postEvent(
                 IslandEvent.Timer(
@@ -370,7 +397,7 @@ class IslandNotificationListener : NotificationListenerService() {
                     baseElapsedMs = baseElapsed,
                     totalDurationMs = 0L,
                     isPaused = paused,
-                    pausedDisplayText = if (paused && !title.isNullOrBlank()) title else null,
+                    pausedDisplayText = pausedTime,
                     actions = extractActions(notification),
                     contentIntent = notification.contentIntent
                 )
@@ -378,21 +405,45 @@ class IslandNotificationListener : NotificationListenerService() {
             return
         }
 
-        // 3. Navigation (Google Maps, Waze, etc.)
-        if (isNavigationNotification(pkg, notification)) {
-            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-            val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-            val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
-            if (title.isBlank() && text.isBlank()) return
+        // 3. Navigation (active ongoing turn-by-turn only — ignores promo/timeline alerts)
+        if (isNavigationNotification(pkg, sbn.isOngoing, notification)) {
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
+            val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty().trim()
+            val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty().trim()
+            val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty().trim()
+            if (title.isBlank() && text.isBlank() && subText.isBlank()) return
+
+            val allMeta = listOf(subText, title, text, bigText).joinToString(" • ")
+            val etaMatch = Regex("\\b\\d+\\s*(?:hr|h)?\\s*\\d*\\s*min\\b|\\b\\d+\\s*(?:hr|h|min)\\b", RegexOption.IGNORE_CASE)
+                .find(subText.ifBlank { allMeta })?.value?.trim().orEmpty()
+            val distMatch = Regex("\\b\\d+(?:[.,]\\d+)?\\s*(?:km|m|mi|ft)\\b", RegexOption.IGNORE_CASE)
+                .find(allMeta)?.value?.trim().orEmpty()
+
+            val instruction = when {
+                title.isNotBlank() && !title.matches(Regex("^\\d+\\s*(?:min|hr|h).*$", RegexOption.IGNORE_CASE)) -> title
+                bigText.isNotBlank() -> bigText
+                text.isNotBlank() -> text
+                else -> "Navigating"
+            }
+
+            val detailLine = listOfNotNull(
+                distMatch.takeIf { it.isNotBlank() && !instruction.contains(it, ignoreCase = true) },
+                text.takeIf { it.isNotBlank() && it != instruction && it != subText },
+                subText.takeIf { it.isNotBlank() && it != etaMatch && it != instruction }
+            ).distinct().joinToString(" • ")
+
+            val maneuverBmp = extractLargeIcon(notification)
             trackedNav.add(key)
             IslandStateManager.postEvent(
                 IslandEvent.Navigation(
                     id = "nav_$key",
                     packageName = pkg,
-                    instruction = title.ifBlank { text },
-                    etaText = subText.ifBlank { text },
-                    distanceText = if (subText.isNotBlank()) text else "",
+                    instruction = instruction,
+                    etaText = etaMatch.ifBlank { distMatch.ifBlank { subText.take(10) } },
+                    distanceText = detailLine,
                     appIcon = extractAppIconBitmap(pkg),
+                    maneuverIcon = maneuverBmp,
+                    actions = extractActions(notification),
                     contentIntent = notification.contentIntent
                 )
             )
@@ -457,20 +508,41 @@ class IslandNotificationListener : NotificationListenerService() {
 
     private fun isTimerNotification(
         pkg: String,
+        isOngoing: Boolean,
         notification: Notification,
         extras: Bundle
     ): Boolean {
-        val showChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+        if (notification.category == "stopwatch") return true
         val isClockPkg = pkg.contains("deskclock", ignoreCase = true) ||
             pkg.contains("clock", ignoreCase = true) ||
-            pkg.contains("timer", ignoreCase = true)
-        if (showChronometer && (isClockPkg || notification.category != Notification.CATEGORY_CALL)) {
+            pkg.contains("timer", ignoreCase = true) ||
+            pkg.contains("stopwatch", ignoreCase = true)
+        val showChronometer = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false)
+        if (showChronometer && notification.category != Notification.CATEGORY_CALL) {
             return isClockPkg || extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN, false)
+        }
+        if (isClockPkg && isOngoing) {
+            val channelId = notification.channelId?.lowercase().orEmpty()
+            val actionLabels = notification.actions?.mapNotNull { it.title?.toString()?.lowercase() }.orEmpty()
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.lowercase().orEmpty()
+            val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.lowercase().orEmpty()
+            return channelId.contains("stopwatch") ||
+                channelId.contains("timer") ||
+                title.contains("stopwatch") ||
+                text.contains("stopwatch") ||
+                title.contains("timer") ||
+                text.contains("timer") ||
+                actionLabels.any { it.contains("lap") || it.contains("reset") || it.contains("pause") || it.contains("resume") }
         }
         return notification.category == Notification.CATEGORY_ALARM && isClockPkg
     }
 
-    private fun isNavigationNotification(pkg: String, notification: Notification): Boolean {
+    private fun isNavigationNotification(
+        pkg: String,
+        isOngoing: Boolean,
+        notification: Notification
+    ): Boolean {
+        if (!isOngoing) return false
         if (notification.category == Notification.CATEGORY_NAVIGATION) return true
         return pkg == "com.google.android.apps.maps" || pkg == "com.waze"
     }

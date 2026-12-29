@@ -313,7 +313,7 @@ fun EventBadgeIcon(
             modifier = Modifier.size(size * 0.82f)
         )
         is IslandEvent.Navigation -> BitmapAvatar(
-            bitmap = event.appIcon,
+            bitmap = event.maneuverIcon ?: event.appIcon,
             size = size,
             cornerRadius = 6.dp
         ) {

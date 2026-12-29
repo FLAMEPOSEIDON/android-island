@@ -205,6 +205,28 @@ object IslandStateManager {
         }
     }
 
+    fun swapAndExpandSecondary() {
+        scope.launch {
+            val secondary = _displayState.value.secondary ?: run {
+                expand()
+                return@launch
+            }
+            preferredPrimaryId = secondary.id
+            userExpanded = true
+            scheduleAutoCollapse()
+            recomputeState()
+        }
+    }
+
+    fun updateDemoFlashlightStrength(level: Int) {
+        scope.launch {
+            val existing = activeEvents["demo_flashlight"] as? IslandEvent.Flashlight ?: return@launch
+            val clamped = level.coerceIn(1, existing.maxStrengthLevel.coerceAtLeast(1))
+            activeEvents["demo_flashlight"] = existing.copy(strengthLevel = clamped)
+            recomputeState()
+        }
+    }
+
     fun updateDemoMediaPlaying(isPlaying: Boolean) {
         scope.launch {
             val existing = activeEvents["demo_media"] as? IslandEvent.Media ?: return@launch
@@ -328,7 +350,10 @@ object IslandStateManager {
                     packageName = "com.google.android.apps.maps",
                     instruction = "Turn right onto Market St",
                     etaText = "12 min",
-                    distanceText = "350 m"
+                    distanceText = "350 m • 11:45 AM",
+                    actions = listOf(
+                        IslandAction(label = "Exit", isDestructive = true, localActionId = "demo_dismiss")
+                    )
                 )
             )
             "notification" -> postEvent(
@@ -367,7 +392,9 @@ object IslandStateManager {
                 IslandEvent.Flashlight(
                     id = "demo_flashlight",
                     enabled = true,
-                    cameraId = null
+                    cameraId = null,
+                    strengthLevel = 3,
+                    maxStrengthLevel = 5
                 )
             )
             "privacy" -> postEvent(
